@@ -30,6 +30,7 @@
 <div class="area flex justify-between mxn1">
     <div class="col-12 px1">
         <form method="POST" name="register-confirm" class="no-padding">
+            #parse("fragments/csrf-token")
             <input type="hidden" name="acr" value="$_factor.acr"/>
             <input type="submit" value='#message("${_templatePrefix}.register-confirm.view.confirm")' class="button button-fullwidth button-primary"/>
         </form>
@@ -37,6 +38,7 @@
 
     <div class="col-12 px1">
         <form method="POST" name="setup-confirm" class="no-padding">
+            #parse("fragments/csrf-token")
             <input type="hidden" name="cancel" value="true"/>
             <input type="submit" value="#message("${_templatePrefix}.register-confirm.view.cancel")" class="button button-fullwidth button-primary-outline"/>
         </form>

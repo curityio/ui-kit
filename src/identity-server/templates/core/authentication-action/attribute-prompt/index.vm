@@ -40,6 +40,7 @@
 #define ($_body)
 
 <form method="post" action="$_actionUrl">
+    #parse("fragments/csrf-token")
 
     <p>#message("authentication-action.attribute-prompt.view.p1")</p>
 

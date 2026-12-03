@@ -52,6 +52,7 @@
     </div>
 
     <form method="post" class="poller-onsuccess">
+        #parse("fragments/csrf-token")
         <input type="hidden"  id="moveOn" name="moveOn" value="true"/>
     </form>
     #parse("fragments/poller")
