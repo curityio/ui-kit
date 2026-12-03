@@ -46,6 +46,7 @@
 <div id="devicesDiv" class="hidden">
     #if ($_promptForUsername)
         <form id="usernameForm">
+            #parse("fragments/csrf-token")
             <div class="form-field">
                 <label for="userName">#message("${_templatePrefix}.view.username")</label>
                 <input type="text" name="userName" class="block full-width mb1 field-light" autocapitalize="none"
