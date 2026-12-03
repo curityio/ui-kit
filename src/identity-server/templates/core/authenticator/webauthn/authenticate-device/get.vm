@@ -22,6 +22,7 @@
 </div>
 
 <form id="assertionForm" method="post" class="login-form hidden">
+    #parse("fragments/csrf-token")
     <input type="hidden" name="json"/>
     <input type="hidden" name="platform_attachment_not_supported"/>
 </form>

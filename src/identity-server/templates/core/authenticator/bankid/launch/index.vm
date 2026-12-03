@@ -124,6 +124,7 @@
             "${_templatePrefix}.view.button.cancel")</button>
     </form>
 <form action="$_action" method="post" id="pollingDone" class="display-none">
+    #parse("fragments/csrf-token")
     <input type="hidden" name="_pollingDone" value="true"/>
 </form>
     #set($keyPrefix = "authenticator.bankid.service")

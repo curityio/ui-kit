@@ -44,6 +44,7 @@
 <div class="area flex justify-between mxn1">
     <div class="col-12 px1">
         <form method="POST" name="setup-confirm" class="no-padding">
+            #parse("fragments/csrf-token")
             #if($_recoveryCodesBatchId)
                 <input type="hidden" name="recoveryCodesBatchId" value="$_recoveryCodesBatchId"/>
             #end
@@ -54,6 +55,7 @@
     </div>
     <div class="col-12 px1">
         <form method="POST" name="setup-cancel" class="no-padding">
+            #parse("fragments/csrf-token")
             <input type="hidden" name="cancel" value="true"/>
             <input type="submit" value="#message("${_templatePrefix}.setup-confirm.view.cancel")" class="button button-fullwidth button-primary-outline"/>
         </form>

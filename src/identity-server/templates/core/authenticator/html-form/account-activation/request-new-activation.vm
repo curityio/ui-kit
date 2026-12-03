@@ -39,6 +39,7 @@
 
 #define($_body)
     <form method="post" action="$!_activationUrl">
+        #parse("fragments/csrf-token")
 
     <input type="hidden" name="_oq" value="$!oq"/>
     <div class="center">

@@ -27,6 +27,7 @@
 
         #foreach($_factor in $_deletableFactors)
         <form method="POST" name="delete-${_factor.acr}" class="no-bottom-padding no-top-padding">
+            #parse("fragments/csrf-token")
             <input type="hidden" name="acr" value="${_factor.acr}"/>
             <input type="hidden" name="oper" value="delete"/>
 
@@ -55,6 +56,7 @@
 
         #foreach($_factor in $_registrableFactors)
         <form method="POST" name="register-${_factor.acr}" class="no-bottom-padding no-top-padding">
+            #parse("fragments/csrf-token")
             <input type="hidden" name="acr" value="${_factor.acr}"/>
             <input type="hidden" name="oper" value="register"/>
 
@@ -79,6 +81,7 @@
             #message("${_templatePrefix}.manage.view.available-recovery-codes") <strong id="available-recovery-codes">$_availableRecoveryCodes</strong>.
         </h4>
         <form method="POST" name="new-batch" class="no-bottom-padding no-top-padding">
+            #parse("fragments/csrf-token")
             <input type="hidden" name="oper" value="new-batch"/>
             <input type="submit" value="#message("${_templatePrefix}.manage.view.recovery-codes.create")" class="button button-fullwidth button-primary-outline"/>
         </form>
@@ -87,6 +90,7 @@
     <div class="area center">
         #if($_canCompleteAuthentication)
             <form method="POST" name="authenticate" class="no-bottom-padding no-top-padding">
+                #parse("fragments/csrf-token")
                 <input type="hidden" name="oper" value="authenticate"/>
                 <button type="submit" value="Done" class="button button-tiny button-primary-outline">
                     <i class="icon ion-checkmark inlineicon"></i>#message("${_templatePrefix}.manage.view.complete-authentication")
@@ -94,6 +98,7 @@
             </form>
         #else
             <form method="POST" name="exit" class="no-bottom-padding no-top-padding">
+                #parse("fragments/csrf-token")
                 <input type="hidden" name="oper" value="exit"/>
                 <button type="submit" value="Done" class="button button-tiny button-primary-outline">
                     <i class="icon ion-checkmark inlineicon"></i>#message("${_templatePrefix}.manage.view.exit")

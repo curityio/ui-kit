@@ -37,6 +37,7 @@
 
 #define($_body)
     <form method="post">
+        #parse("fragments/csrf-token")
         <div class="center">
         <h1>#message("authenticator.sms.info.view.headline")</h1>
         <p>
