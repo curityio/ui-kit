@@ -15,10 +15,12 @@
 
 #define($_body)
     <form id="additionalDeviceForm" method="post" class="login-form hidden">
+        #parse("fragments/csrf-token")
         <input type="hidden" name="json"/>
     </form>
 
     <form id="noAdditionalDeviceForm" method="post" class="login-form hidden">
+        #parse("fragments/csrf-token")
         <input type="hidden" name="dont_ask_again_for"/>
     </form>
 

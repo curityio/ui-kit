@@ -12,6 +12,7 @@
 #define($_body)
 
 <form action="$_action" method="post" class="poller-onsuccess">
+    #parse("fragments/csrf-token")
     #if ($_error == "newCode")
         <div class="alert alert-info">#message("${_templatePrefix}.view.resend.code")</div>
     #end

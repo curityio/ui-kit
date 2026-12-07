@@ -11,6 +11,7 @@
 
 #if( $hasAutoLogin )
 <form id="form1" class="no-bottom-padding" method="post" action="${_anonymousUrl}/auto-login">
+    #parse("fragments/csrf-token")
     <input type="hidden" name="alsk" value="$!{alsk}"/>
     <input type="submit" class="button button-primary button-fullwidth" id="autoLoginSubmitInput"
             value="#message('authenticator.continue-to-login') $!{userName}">
