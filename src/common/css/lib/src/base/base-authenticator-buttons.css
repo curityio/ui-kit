@@ -1,4 +1,11 @@
-.button-authenticator .icon svg {
+/*
+ * The button-social, button-social-icon, button-social-single-color and form-field-social-icon classes are
+ * deprecated aliases kept for templates written before 12.0. Ad blockers with social filter lists hide
+ * elements with button-social, so templates should use the button-authenticator classes.
+ */
+
+.button-authenticator .icon svg,
+.button-social .icon svg {
   fill: currentColor;
   filter: grayscale(1) saturate(1);
   height: 70%;
@@ -14,7 +21,11 @@
 .button-authenticator,
 button[type='submit'].button-authenticator,
 button.button-authenticator,
-a.button-authenticator {
+a.button-authenticator,
+.button-social,
+button[type='submit'].button-social,
+button.button-social,
+a.button-social {
   background-color: transparent;
   border: none;
   border-color: var(--form-field-border-color);
@@ -33,7 +44,8 @@ a.button-authenticator {
     border-color 200ms;
 }
 
-.button-authenticator {
+.button-authenticator,
+.button-social {
   --icon-width: 60px;
 
   font-size: calc(var(--button-font-size) * var(--y-medium));
@@ -52,7 +64,11 @@ a.button-authenticator {
 .button-authenticator .icon,
 button[type='submit'].button-authenticator .icon,
 button.button-authenticator .icon,
-a.button-authenticator .icon {
+a.button-authenticator .icon,
+.button-social .icon,
+button[type='submit'].button-social .icon,
+button.button-social .icon,
+a.button-social .icon {
   align-items: center;
   background-color: var(--authenticator-color, var(--color-primary));
   border-bottom-left-radius: var(--button-border-radius);
@@ -74,7 +90,11 @@ a.button-authenticator .icon {
 .button-authenticator:hover,
 button[type='submit'].button-authenticator:hover,
 button.button-authenticator:hover,
-a.button-authenticator:hover {
+a.button-authenticator:hover,
+.button-social:hover,
+button[type='submit'].button-social:hover,
+button.button-social:hover,
+a.button-social:hover {
   background-color: transparent;
   border-color: var(--form-field-border-color-hover);
   color: var(--color-heading);
@@ -83,7 +103,11 @@ a.button-authenticator:hover {
 button[type='submit'].button-authenticator-icon,
 button.button-authenticator-icon,
 a.button-authenticator-icon,
-.button-authenticator-icon {
+.button-authenticator-icon,
+button[type='submit'].button-social-icon,
+button.button-social-icon,
+a.button-social-icon,
+.button-social-icon {
   border: none;
   overflow: hidden;
 }
@@ -91,7 +115,11 @@ a.button-authenticator-icon,
 button[type='submit'].button-authenticator-icon .icon,
 button.button-authenticator-icon .icon,
 a.button-authenticator-icon .icon,
-.button-authenticator-icon .icon {
+.button-authenticator-icon .icon,
+button[type='submit'].button-social-icon .icon,
+button.button-social-icon .icon,
+a.button-social-icon .icon,
+.button-social-icon .icon {
   border-bottom-right-radius: var(--button-border-radius);
   border-top-right-radius: var(--button-border-radius);
 }
@@ -99,7 +127,11 @@ a.button-authenticator-icon .icon,
 .body-dark .form-transparent button[type='submit'].button-authenticator,
 .body-dark .form-transparent button.button-authenticator,
 .body-dark .form-transparent a.button-authenticator,
-.body-dark .form-transparent .button-authenticator {
+.body-dark .form-transparent .button-authenticator,
+.body-dark .form-transparent button[type='submit'].button-social,
+.body-dark .form-transparent button.button-social,
+.body-dark .form-transparent a.button-social,
+.body-dark .form-transparent .button-social {
   background-color: var(--form-field-background-color-dark);
   border-color: color-mix(
     in srgb,
@@ -109,7 +141,8 @@ a.button-authenticator-icon .icon,
   color: white;
 }
 
-.button-authenticator {
+.button-authenticator,
+.button-social {
   &.button-google {
     --authenticator-color: var(--authenticator-google-color);
   }
@@ -219,13 +252,18 @@ a.button-authenticator-icon .icon,
     --authenticator-color: var(--authenticator-passkeys-color);
   }
   /* Keep last: overrides the per-type colors in single color mode */
-  &.button-authenticator-single-color {
+  &.button-authenticator-single-color,
+  &.button-social-single-color {
     --authenticator-color: var(--authenticator-social-single-color);
   }
 }
 
 /* The wallet background is light, so inline SVG icons need a dark fill instead of white */
-.button-authenticator.button-openid-wallet:not(.button-authenticator-single-color) .icon {
+.button-authenticator.button-openid-wallet:not(
+    .button-authenticator-single-color
+  )
+  .icon,
+.button-social.button-openid-wallet:not(.button-social-single-color) .icon {
   color: #626c87;
 
   svg * {
@@ -233,27 +271,33 @@ a.button-authenticator-icon .icon,
   }
 }
 
-.form-field-authenticator-icon {
+.form-field-authenticator-icon,
+.form-field-social-icon {
   display: inline-block;
   height: 50px;
   margin-right: 0.5rem;
   width: 50px;
 }
 
-.form-field-authenticator-icon a {
+.form-field-authenticator-icon a,
+.form-field-social-icon a {
   height: 100%;
   position: relative;
 }
 
 .button.button-authenticator-icon,
-.btn.button-authenticator-icon {
+.btn.button-authenticator-icon,
+.button.button-social-icon,
+.btn.button-social-icon {
   align-items: center;
   display: block;
   padding-left: inherit;
 }
 
 .button-authenticator.button-authenticator-icon .icon,
-.button-authenticator.button-authenticator-icon.button-bankid .ion-bankid {
+.button-authenticator.button-authenticator-icon.button-bankid .ion-bankid,
+.button-social.button-social-icon .icon,
+.button-social.button-social-icon.button-bankid .ion-bankid {
   align-items: center;
   display: inline-flex;
   font-size: 1.95rem;
@@ -261,12 +305,15 @@ a.button-authenticator-icon .icon,
   width: 100%;
 }
 
-.button-authenticator.button-authenticator-icon.button-bankid .ion-bankid {
+.button-authenticator.button-authenticator-icon.button-bankid .ion-bankid,
+.button-social.button-social-icon.button-bankid .ion-bankid {
   background-size: 50%;
 }
 
 .button-authenticator.button-authenticator-icon .icon,
-.button-authenticator.button-authenticator-icon.button-google .ion-google {
+.button-authenticator.button-authenticator-icon.button-google .ion-google,
+.button-social.button-social-icon .icon,
+.button-social.button-social-icon.button-google .ion-google {
   align-items: center;
   display: inline-flex;
   font-size: 1.95rem;
@@ -274,6 +321,7 @@ a.button-authenticator-icon .icon,
   width: 100%;
 }
 
-.button-authenticator.button-authenticator-icon.button-google .ion-google {
+.button-authenticator.button-authenticator-icon.button-google .ion-google,
+.button-social.button-social-icon.button-google .ion-google {
   background-size: 45%;
 }
