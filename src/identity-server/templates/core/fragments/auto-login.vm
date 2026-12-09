@@ -14,6 +14,6 @@
     #parse("fragments/csrf-token")
     <input type="hidden" name="alsk" value="$!{alsk}"/>
     <input type="submit" class="button button-primary button-fullwidth" id="autoLoginSubmitInput"
-            value="#message('authenticator.continue-to-login') $!{userName}">
+            value="#message('authenticator.continue-to-login') $!_tr.encodeHtmlAttribute($!userName)">
 </form>
 #end
