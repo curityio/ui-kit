@@ -73,6 +73,7 @@
 #end
 #define($_rightColumn)
 <form action="$_registerUrl" id="infoForm" method="post" class="p4">
+    #parse("fragments/csrf-token")
     <h3>#message("authenticator.duo.register.view.continue-registration")</h3>
     <p>#message("authenticator.duo.register.view.app-installed")</p>
 

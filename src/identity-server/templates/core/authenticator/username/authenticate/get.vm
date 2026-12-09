@@ -1,0 +1,64 @@
+#*
+*  Copyright 2017 Curity AB
+*
+*  Licensed under the Apache License, Version 2.0 (the "License");
+*  you may not use this file except in compliance with the License.
+*  You may obtain a copy of the License at
+*
+*      http://www.apache.org/licenses/LICENSE-2.0
+*
+*  Unless required by applicable law or agreed to in writing, software
+*  distributed under the License is distributed on an "AS IS" BASIS,
+*  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+*  See the License for the specific language governing permissions and
+*  limitations under the License.
+*#
+
+#*
+ * This template is also in the jar of the username authenticator plugin, which is built from its own repository.
+ * The server looks for a template here before it looks in the jar of a plugin, so this is the one in use.
+ * It is the template of version 1.4.5 of the plugin with the CSRF token added to its form, which the template in
+ * the jar does not have. Without the token the form is rejected when CSRF token validation is enabled.
+ *#
+
+#define ($_body)
+
+    #if ($_errors.toArray()[0]=='validation.error.username.required')
+        #set($_errorClass = "is-error is-error-danger")
+    #end
+
+    #parse("fragments/jquery")
+
+    #set($isHidden = "hidden")
+    #if ($error)
+        #set($isHidden = "not-hidden")
+    #end
+<div class="mt3 px3 lg-px4" id="user-error" $!isHidden>
+    <div class="alert alert-danger px4">
+        $!error<br>
+    </div>
+</div>
+
+<form method="post" action="$_authUrl">
+    #parse("fragments/csrf-token")
+
+    <h1 class="mt0 center">
+        #message("${_templatePrefix}.view.authenticate")
+    </h1>
+
+    <label for="username" class="$!_errorClass">#message("${_templatePrefix}.view.username")</label>
+    <input type="text" id="username" name="username" class="block full-width mb1 field-light $!_errorClass"
+           autocapitalize="none"
+           required
+           value="$!_tr.encodeHtmlAttribute($!username)">
+
+    <button type="submit" class="button button-fullwidth button-primary">#message("${_templatePrefix}.view.submit")</button>
+    #if ($_showLinkToSetContextAttribute)
+        <div class="center py2 login-actions">
+            <a href="?additionalContextAttribute" class="mt2">#message("${_templatePrefix}.${_contextAttributeMessageKey}")</a>
+        </div>
+    #end
+</form>
+#end
+
+#parse("layouts/default")

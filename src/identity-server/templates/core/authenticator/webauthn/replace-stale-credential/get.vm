@@ -15,6 +15,7 @@
 
 #define($_body)
     <form id="replaceStaleCredentialForm" method="post" class="login-form hidden">
+        #parse("fragments/csrf-token")
         <input type="hidden" name="json"/>
     </form>
 

@@ -60,6 +60,7 @@
         "${_templatePrefix}.view.button.cancel")</button>
 </form>
 <form action="$_action" method="post" class="display-none" id="pollingDone">
+    #parse("fragments/csrf-token")
     <input type="hidden" name="_pollingDone" value="true"/>
 </form>
 
