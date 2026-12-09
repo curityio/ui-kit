@@ -31,8 +31,8 @@
             <input type="hidden" name="oper" value="delete"/>
 
             <div class="flex flex-center justify-between mb1">
-                <div class="form-field flex-auto #if($icons_only_authenticator_chooser)form-field-social-icon#end">
-                    <button type="submit" value="${_factor.description}" class="button button-primary button-fullwidth button-social #if($icons_only_authenticator_chooser)button-social-icon#end #if($single_color_authenticator_chooser)button-social-single-color#end button-$_factor.type">
+                <div class="form-field flex-auto #if($icons_only_authenticator_chooser)form-field-authenticator-icon#end">
+                    <button type="submit" value="${_factor.description}" class="button button-primary button-fullwidth button-authenticator #if($icons_only_authenticator_chooser)button-authenticator-icon#end #if($single_color_authenticator_chooser)button-authenticator-single-color#end button-$_factor.type">
                         <i class="icon #iconClassName($_factor.type)"></i>
                         #if(!$icons_only_authenticator_chooser)
                             #if($_factor.description)
@@ -58,8 +58,8 @@
             <input type="hidden" name="acr" value="${_factor.acr}"/>
             <input type="hidden" name="oper" value="register"/>
 
-            <div class="form-field flex-auto #if($icons_only_authenticator_chooser)form-field-social-icon#end mb1">
-                <button type="submit" value="${_factor.description}" class="button button-primary button-fullwidth button-social #if($icons_only_authenticator_chooser)button-social-icon#end button-$_factor.type">
+            <div class="form-field flex-auto #if($icons_only_authenticator_chooser)form-field-authenticator-icon#end mb1">
+                <button type="submit" value="${_factor.description}" class="button button-primary button-fullwidth button-authenticator #if($icons_only_authenticator_chooser)button-authenticator-icon#end button-$_factor.type">
                     <i class="icon #iconClassName($_factor.type)"></i>
                     #if(!$icons_only_authenticator_chooser)
                         #if($_factor.description)

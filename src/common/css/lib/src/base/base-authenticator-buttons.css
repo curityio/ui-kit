@@ -1,4 +1,4 @@
-.button-social .icon svg {
+.button-authenticator .icon svg {
   fill: currentColor;
   filter: grayscale(1) saturate(1);
   height: 70%;
@@ -11,10 +11,10 @@
   }
 }
 
-.button-social,
-button[type='submit'].button-social,
-button.button-social,
-a.button-social {
+.button-authenticator,
+button[type='submit'].button-authenticator,
+button.button-authenticator,
+a.button-authenticator {
   background-color: transparent;
   border: none;
   border-color: var(--form-field-border-color);
@@ -33,7 +33,7 @@ a.button-social {
     border-color 200ms;
 }
 
-.button-social {
+.button-authenticator {
   --icon-width: 60px;
 
   font-size: calc(var(--button-font-size) * var(--y-medium));
@@ -49,10 +49,10 @@ a.button-social {
   overflow-wrap: anywhere;
 }
 
-.button-social .icon,
-button[type='submit'].button-social .icon,
-button.button-social .icon,
-a.button-social .icon {
+.button-authenticator .icon,
+button[type='submit'].button-authenticator .icon,
+button.button-authenticator .icon,
+a.button-authenticator .icon {
   align-items: center;
   background-color: var(--authenticator-color, var(--color-primary));
   border-bottom-left-radius: var(--button-border-radius);
@@ -71,35 +71,35 @@ a.button-social .icon {
   width: var(--icon-width);
 }
 
-.button-social:hover,
-button[type='submit'].button-social:hover,
-button.button-social:hover,
-a.button-social:hover {
+.button-authenticator:hover,
+button[type='submit'].button-authenticator:hover,
+button.button-authenticator:hover,
+a.button-authenticator:hover {
   background-color: transparent;
   border-color: var(--form-field-border-color-hover);
   color: var(--color-heading);
 }
 
-button[type='submit'].button-social-icon,
-button.button-social-icon,
-a.button-social-icon,
-.button-social-icon {
+button[type='submit'].button-authenticator-icon,
+button.button-authenticator-icon,
+a.button-authenticator-icon,
+.button-authenticator-icon {
   border: none;
   overflow: hidden;
 }
 
-button[type='submit'].button-social-icon .icon,
-button.button-social-icon .icon,
-a.button-social-icon .icon,
-.button-social-icon .icon {
+button[type='submit'].button-authenticator-icon .icon,
+button.button-authenticator-icon .icon,
+a.button-authenticator-icon .icon,
+.button-authenticator-icon .icon {
   border-bottom-right-radius: var(--button-border-radius);
   border-top-right-radius: var(--button-border-radius);
 }
 
-.body-dark .form-transparent button[type='submit'].button-social,
-.body-dark .form-transparent button.button-social,
-.body-dark .form-transparent a.button-social,
-.body-dark .form-transparent .button-social {
+.body-dark .form-transparent button[type='submit'].button-authenticator,
+.body-dark .form-transparent button.button-authenticator,
+.body-dark .form-transparent a.button-authenticator,
+.body-dark .form-transparent .button-authenticator {
   background-color: var(--form-field-background-color-dark);
   border-color: color-mix(
     in srgb,
@@ -109,7 +109,7 @@ a.button-social-icon .icon,
   color: white;
 }
 
-.button-social {
+.button-authenticator {
   &.button-google {
     --authenticator-color: var(--authenticator-google-color);
   }
@@ -219,13 +219,13 @@ a.button-social-icon .icon,
     --authenticator-color: var(--authenticator-passkeys-color);
   }
   /* Keep last: overrides the per-type colors in single color mode */
-  &.button-social-single-color {
+  &.button-authenticator-single-color {
     --authenticator-color: var(--authenticator-social-single-color);
   }
 }
 
 /* The wallet background is light, so inline SVG icons need a dark fill instead of white */
-.button-social.button-openid-wallet:not(.button-social-single-color) .icon {
+.button-authenticator.button-openid-wallet:not(.button-authenticator-single-color) .icon {
   color: #626c87;
 
   svg * {
@@ -233,27 +233,27 @@ a.button-social-icon .icon,
   }
 }
 
-.form-field-social-icon {
+.form-field-authenticator-icon {
   display: inline-block;
   height: 50px;
   margin-right: 0.5rem;
   width: 50px;
 }
 
-.form-field-social-icon a {
+.form-field-authenticator-icon a {
   height: 100%;
   position: relative;
 }
 
-.button.button-social-icon,
-.btn.button-social-icon {
+.button.button-authenticator-icon,
+.btn.button-authenticator-icon {
   align-items: center;
   display: block;
   padding-left: inherit;
 }
 
-.button-social.button-social-icon .icon,
-.button-social.button-social-icon.button-bankid .ion-bankid {
+.button-authenticator.button-authenticator-icon .icon,
+.button-authenticator.button-authenticator-icon.button-bankid .ion-bankid {
   align-items: center;
   display: inline-flex;
   font-size: 1.95rem;
@@ -261,12 +261,12 @@ a.button-social-icon .icon,
   width: 100%;
 }
 
-.button-social.button-social-icon.button-bankid .ion-bankid {
+.button-authenticator.button-authenticator-icon.button-bankid .ion-bankid {
   background-size: 50%;
 }
 
-.button-social.button-social-icon .icon,
-.button-social.button-social-icon.button-google .ion-google {
+.button-authenticator.button-authenticator-icon .icon,
+.button-authenticator.button-authenticator-icon.button-google .ion-google {
   align-items: center;
   display: inline-flex;
   font-size: 1.95rem;
@@ -274,6 +274,6 @@ a.button-social-icon .icon,
   width: 100%;
 }
 
-.button-social.button-social-icon.button-google .ion-google {
+.button-authenticator.button-authenticator-icon.button-google .ion-google {
   background-size: 45%;
 }
