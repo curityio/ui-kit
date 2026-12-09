@@ -59,7 +59,7 @@
             });
             if (done) {
                 #if($_postLogoutRedirectUri)
-                    window.location.href = "$_tr.encodeEcmaScript($_postLogoutRedirectUri)"
+                    window.location.href = "$_postLogoutRedirectUri"
                 #end
 
                 $(".waiting-spinner").hide()
@@ -70,24 +70,22 @@
         };
 
         const setClientCheckbox = (clientId) => {
-            const clientSpinnerSelector = ".table-spinner-" + $.escapeSelector(clientId);
-
-            $(clientSpinnerSelector)
+            $(".table-spinner-" + clientId)
                     .removeClass('table-spinner-active')
                     .addClass('table-spinner-done');
 
-            $('<div class="check_mark"><div class="check-mark-icon sa-success animate"><span class="check-mark-icon-line check-mark-icon-tip successtip"></span><span class="check-mark-icon-line check-mark-icon-long successlong"></span><div class="check-mark-icon-placeholder"></div><div class="check-mark-icon-fix"></div></div></div>').insertAfter(clientSpinnerSelector);
+            $('<div class="check_mark"><div class="check-mark-icon sa-success animate"><span class="check-mark-icon-line check-mark-icon-tip successtip"></span><span class="check-mark-icon-line check-mark-icon-long successlong"></span><div class="check-mark-icon-placeholder"></div><div class="check-mark-icon-fix"></div></div></div>').insertAfter(".table-spinner-" + clientId);
 
             checkIfAllDone();
         };
 
         var clientTable = $("#client-table").find('tbody');
-        var clientMap = Object.create(null);
+        var clientMap = {};
         #foreach ($client in $_context['_clientsToNotify'].entrySet())
-            clientMap["$_tr.encodeEcmaScript($client.key)"] = {
-                logoutUri: "$_tr.encodeEcmaScript($_context['_clientFrontchannelUris'][$client.key])",
+            clientMap["$client.key"] = {
+                logoutUri: "$_context['_clientFrontchannelUris'][$client.key]",
                 clientName: "$_tr.encodeEcmaScript($_context['_clients'][$client.key]['name'])",
-                clientLogo: "$_tr.encodeEcmaScript($_context['_clients'][$client.key]['logo'].toString())",
+                clientLogo: "$_context['_clients'][$client.key]['logo']",
             }
         #end
 
