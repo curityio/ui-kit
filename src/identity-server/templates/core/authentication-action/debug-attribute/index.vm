@@ -22,7 +22,8 @@
  * - its form has the CSRF token, without which the form is rejected when CSRF token validation is enabled;
  * - it uses the default layout, as the other pages do, instead of being a document of its own, so that it has
  *   the Content Security Policy and the anti-clickjacking guard of the other pages;
- * - the subject and the attributes are HTML-encoded.
+ * - the subject and the attributes are HTML-encoded;
+ * - the button that copies the JSON is not a submit button, and it copies before the page has finished loading.
  *#
 
 ## The plugin has no messages, so the title is set here.
@@ -43,7 +44,8 @@
         <h1 class="center">Subject: <code class="debug-subject">$!_tr.encodeHtml($!_subject)</code></h1>
 
         <div class="debug-copy-json">
-            <button id="copy-json-button" class="button button-primary-outline button-tiny">
+            ## Not a submit button: this one does not continue the login.
+            <button type="button" id="copy-json-button" class="button button-primary-outline button-tiny">
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="inlineicon"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
                 <span>Copy JSON</span></button>
         </div>
@@ -116,21 +118,14 @@
         }
     };
 
-    var subjectJSON = document.querySelector('.subject-json').textContent
-    var contextJSON = document.querySelector('.context-json').textContent
-    var actionJSON = document.querySelector('.action-json').textContent
-
-    document.querySelector('.json-pretty-subject').innerHTML = library.json.prettyPrint(JSON.parse(`[${subjectJSON}]`))
-    document.querySelector('.json-pretty-context').innerHTML = library.json.prettyPrint(JSON.parse(`[${contextJSON}]`))
-    document.querySelector('.json-pretty-action').innerHTML = library.json.prettyPrint(JSON.parse(`[${actionJSON}]`))
-
-    document.addEventListener("DOMContentLoaded", function () {
+    // The button copies as soon as the page shows it. The elements this needs are above the script, so it does not
+    // wait for the scripts of the layout to load.
+    {
         const jsonData = document.getElementById("json");
         const copyButton = document.getElementById("copy-json-button");
         const copyButtonText = copyButton.querySelector("span")
 
-        copyButton.addEventListener("click", (event) => {
-            event.preventDefault();
+        copyButton.addEventListener("click", () => {
             navigator.clipboard.writeText(jsonData.textContent).then(
                     () => {
                         copyButtonText.textContent = "Copied to clipboard";
@@ -141,7 +136,15 @@
                     (error) => console.error(error)
             );
         });
-    });
+    }
+
+    var subjectJSON = document.querySelector('.subject-json').textContent
+    var contextJSON = document.querySelector('.context-json').textContent
+    var actionJSON = document.querySelector('.action-json').textContent
+
+    document.querySelector('.json-pretty-subject').innerHTML = library.json.prettyPrint(JSON.parse(`[${subjectJSON}]`))
+    document.querySelector('.json-pretty-context').innerHTML = library.json.prettyPrint(JSON.parse(`[${contextJSON}]`))
+    document.querySelector('.json-pretty-action').innerHTML = library.json.prettyPrint(JSON.parse(`[${actionJSON}]`))
 </script>
 
 #end
