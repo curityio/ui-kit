@@ -87,7 +87,7 @@
                         <button type="button"
                                 data-id="$_authDevicesMap.get($deviceDisplayName).get("deviceId")"
                                 data-displayName="$deviceDisplayName"
-                                class="button button-primary button-fullwidth button-social button-social-single-color select-device">
+                                class="button button-primary button-fullwidth button-authenticator button-authenticator-single-color select-device">
                             <i class="icon inlineicon ion-iphone"></i>$deviceDisplayName
                         </button>
                     </div>
