@@ -18,89 +18,34 @@
  * This template is also in the jar of the debug-attribute authentication action plugin, which is built from its own
  * repository.
  * The server looks for a template here before it looks in the jar of a plugin, so this is the one in use.
- * It is the template of version 1.4.3 of the plugin with the CSRF token added to its form, which the template in
- * the jar does not have. Without the token the form is rejected when CSRF token validation is enabled.
+ * It is the template of version 1.4.3 of the plugin with these differences:
+ * - its form has the CSRF token, without which the form is rejected when CSRF token validation is enabled;
+ * - it uses the default layout, as the other pages do, instead of being a document of its own, so that it has
+ *   the Content Security Policy and the anti-clickjacking guard of the other pages;
+ * - the subject and the attributes are HTML-encoded;
+ * - the button that copies the JSON is not a submit button, and it copies before the page has finished loading.
  *#
 
+## The plugin has no messages, so the title is set here.
+#set ($title = "Debug Attributes")
+## The page had no symbol when it was a document of its own.
+#set ($show_symbol = false)
 
-<!DOCTYPE html>
-<html itemscope itemtype="http://schema.org/WebPage">
-
-<head>
-    <meta http-equiv="x-ua-compatible" content="ie=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    #if ($main_css_path)
-    <link rel="stylesheet" type="text/css" href="$main_css_path" />
-    #end
-
-    #if ($theme_css_path)
-    <link rel="stylesheet" type="text/css" href="$theme_css_path" />
-    #end
-
-    <link rel="icon" type="image/png" href="$_staticResourceRootPath/assets/images/favicon-normal.png" sizes="32x32">
-    <link rel="apple-touch-icon" href="$_staticResourceRootPath/assets/images/favicon-touch.png">
-    <style>.login-well{max-width:800px}pre.json-pretty{font-size: .85rem;background:#282a36;color:#f8f8f2;border-radius:4px;position:relative;border:none}.string{color:#f1fa8c}.number{color:#ff79c6}.boolean{color:#00f}.null{color:#ff00ff}.key{color:#8be9fd}.json-pretty-header{background:#282a36;border-top-left-radius:8px;border-top-right-radius:8px;padding:1rem 2rem;position:relative;top:4px}.json-pretty-header span{background-color:#79839e;width:16px;height:16px;border-radius:50%;margin-right:1rem;display:inline-block}
+#define ($extendedHead)
+    <style $!nonceAttr>.login-well{max-width:800px}pre.json-pretty{font-size: .85rem;background:#282a36;color:#f8f8f2;border-radius:4px;position:relative;border:none}.string{color:#f1fa8c}.number{color:#ff79c6}.boolean{color:#00f}.null{color:#ff00ff}.key{color:#8be9fd}.json-pretty-header{background:#282a36;border-top-left-radius:8px;border-top-right-radius:8px;padding:1rem 2rem;position:relative;top:4px}.json-pretty-header span{background-color:#79839e;width:16px;height:16px;border-radius:50%;margin-right:1rem;display:inline-block}.debug-subject{color:#cd3d64;border:1px solid rgba(0,0,0,.05);background-color:#f7fafc;padding:0 3px;margin:0 1px;font-weight:500}.debug-copy-json{display:flex;justify-content:flex-end}
     </style>
-</head>
+#end
 
-<body class="login $!body_background">
-
-<main class="container clearfix" role="main">
-
-    #if ($_errors || $_warnings || $_infoMessages)
-        <div class="login-well $!login_form_background login-well-errors">
-    #else
-        <div class="login-well $!login_form_background">
-    #end
-
-    #if ($body_background == 'body-dark' && $login_form_background == 'form-transparent')
-        <img class="login-logo" src="$!logo_white_path" alt="Logo" title="Logo" role="presentation">
-    #else
-        <img class="login-logo" src="$!logo_path" alt="Logo" title="Logo" role="presentation">
-    #end
-
-    #if ($_errors || $_warnings || $_infoMessages)
-        <div class="alert-wrapper">
-            #if ($_errors)
-
-            <div class="alert alert-danger">
-                #foreach ($error in $_errors)
-                    #message("${_templatePrefix}.$error.message")<br/>
-                #end
-            </div>
-
-            #end
-
-            #if ($_warnings)
-
-            <div class="alert alert-warning">
-                #foreach ($warning in $_warnings)
-                    #message("${_templatePrefix}.$warning.message")<br/>
-                #end
-            </div>
-
-            #end
-
-            #if ($_infoMessages)
-
-            <div class="alert alert-info">
-                #foreach ($msg in $_infoMessages)
-                    #message("${_templatePrefix}.$msg.message")<br/>
-                #end
-            </div>
-
-            #end
-        </div>
-    #end
+#define ($_body)
 
     <form method="post" action="$_actionUrl">
         #parse("fragments/csrf-token")
 
-        <h1 class="center">Subject: <code style="color:#cd3d64;border:1px solid rgba(0,0,0,.05);background-color:#f7fafc;padding:0 3px;margin:0 1px;font-weight:500;">$!_subject</code></h1>
+        <h1 class="center">Subject: <code class="debug-subject">$!_tr.encodeHtml($!_subject)</code></h1>
 
-        <div style="display: flex; justify-content: flex-end">
-            <button id="copy-json-button" class="button button-primary-outline button-tiny">
+        <div class="debug-copy-json">
+            ## Not a submit button: this one does not continue the login.
+            <button type="button" id="copy-json-button" class="button button-primary-outline button-tiny">
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="inlineicon"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
                 <span>Copy JSON</span></button>
         </div>
@@ -112,8 +57,11 @@
     ## $_subjectAttributesJson : The SubjectAttributes as Json string
     ## $_contextAttributesJson : The ContextAttributes as Json string
     ## $_actionAttributesJson : The ActionAttributes as Json string
+    ##
+    ## The JSON is HTML-encoded here, as attribute values can have any character. The script below reads it back
+    ## as text.
 
-    <code class="subject-json hide">$_subjectAttributesJson</code>
+    <code class="subject-json hide">$!_tr.encodeHtml($_subjectAttributesJson)</code>
     <div class="flex flex-center justify-between mb2">
         <h3 class="advanced-control advanced-control-issue mt">
             <i class="icon ion-code inlineicon"></i>Subject Attributes
@@ -121,7 +69,7 @@
     </div>
     <pre class="json-pretty json-pretty-subject"></pre>
 
-    <code class="context-json hide">$_contextAttributesJson</code>
+    <code class="context-json hide">$!_tr.encodeHtml($_contextAttributesJson)</code>
     <div class="flex flex-center justify-between mb2">
         <h3 class="advanced-control advanced-control-issue mt">
             <i class="icon ion-code inlineicon"></i>Context Attributes
@@ -129,7 +77,7 @@
     </div>
     <pre class="json-pretty json-pretty-context"></pre>
 
-    <code class="action-json hide">$_actionAttributesJson</code>
+    <code class="action-json hide">$!_tr.encodeHtml($_actionAttributesJson)</code>
     <div class="flex flex-center justify-between mb2">
         <h3 class="advanced-control advanced-control-issue mt">
             <i class="icon ion-code inlineicon"></i>Action Attributes
@@ -141,9 +89,9 @@
 
     </form>
 
-    <pre id="json" class="hide">$_attributesJson</pre>
+    <pre id="json" class="hide">$!_tr.encodeHtml($_attributesJson)</pre>
 
-<script>
+<script type="text/javascript" $!nonceAttr>
 
     if (!library)
     var library = {};
@@ -170,22 +118,15 @@
         }
     };
 
-    var subjectJSON = document.querySelector('.subject-json').innerText
-    var contextJSON = document.querySelector('.context-json').innerText
-    var actionJSON = document.querySelector('.action-json').innerText
-
-    document.querySelector('.json-pretty-subject').innerHTML = library.json.prettyPrint(JSON.parse(`[${subjectJSON}]`))
-    document.querySelector('.json-pretty-context').innerHTML = library.json.prettyPrint(JSON.parse(`[${contextJSON}]`))
-    document.querySelector('.json-pretty-action').innerHTML = library.json.prettyPrint(JSON.parse(`[${actionJSON}]`))
-
-    document.addEventListener("DOMContentLoaded", function () {
+    // The button copies as soon as the page shows it. The elements this needs are above the script, so it does not
+    // wait for the scripts of the layout to load.
+    {
         const jsonData = document.getElementById("json");
         const copyButton = document.getElementById("copy-json-button");
         const copyButtonText = copyButton.querySelector("span")
 
-        copyButton.addEventListener("click", (event) => {
-            event.preventDefault();
-            navigator.clipboard.writeText(jsonData.innerHTML).then(
+        copyButton.addEventListener("click", () => {
+            navigator.clipboard.writeText(jsonData.textContent).then(
                     () => {
                         copyButtonText.textContent = "Copied to clipboard";
                         setTimeout(() => {
@@ -195,9 +136,17 @@
                     (error) => console.error(error)
             );
         });
-    });
+    }
+
+    var subjectJSON = document.querySelector('.subject-json').textContent
+    var contextJSON = document.querySelector('.context-json').textContent
+    var actionJSON = document.querySelector('.action-json').textContent
+
+    document.querySelector('.json-pretty-subject').innerHTML = library.json.prettyPrint(JSON.parse(`[${subjectJSON}]`))
+    document.querySelector('.json-pretty-context').innerHTML = library.json.prettyPrint(JSON.parse(`[${contextJSON}]`))
+    document.querySelector('.json-pretty-action').innerHTML = library.json.prettyPrint(JSON.parse(`[${actionJSON}]`))
 </script>
 
+#end
 
-</body>
-</html>
+#parse("layouts/default")
