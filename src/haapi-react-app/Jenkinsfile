@@ -17,7 +17,7 @@ properties([
 
 nexusUtils.withNexusCreds() {
     npmUtils.withNpmCreds() {
-        pipelineUtils.withDefaultConfig([nodeLabel: 'CuritySlavev12']) {
+        pipelineUtils.withDefaultConfig([nodeLabel: 'CuritySlavev14']) {
             currentBuild.description = "HAAPI React App - ${env.NODE} - ${env.hostname}"
             // Checkout the code
             stage('Checkout') {
