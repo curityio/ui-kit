@@ -1,9 +1,9 @@
 {
-    "version": "1.5.0",
+    "version": "1.7.0",
     "sha256": {
-        "linux-arm64": "2971bab11d37154ae67df4d04b25368d415598ab6f9a014c1f8fbb190a0219fb",
-        "linux-x64": "1a832b12b7b7f34a916b7ac3c764985ff4e4754f63d5e23a4de0d91f5a4e97c7",
-        "macos-arm64": "ebe2c9747cf8712e67a2fa11f503723811e2a4c1139512e4dfaafa7fca9f135d",
-        "windows-x64": "5dbc03788ce1cffe680f89b1e046d3c829cf7f14197dac16cfc5c1ea35b0e6f4"
+        "linux-arm64": "f9ee18f1b96d7c010ff042a6031e72c1ad4ede9b019c560f0b2964bb138bfa4a",
+        "linux-x64": "200bfd29dc7209cacc6cc97e2fba8e11f54133af1e25031e20fc5d3f7424a67c",
+        "macos-arm64": "94b284174d910f25ab8b1519fccc6bc4b682d9836012f17c6dcaf070296042c1",
+        "windows-x64": "075e2c86cb22d23e99cc7f7accb37f1725ec732a5237e2b9acbd693ff1350c4d"
     }
 }
