@@ -11,5 +11,16 @@
 
 #if(!$!jqueryImported)
     <script src="$_staticResourceRootPath/assets/js/lib/jquery-3.5.1.min.js"></script>
+    #if ($_csrfTokenValidationEnabled && $_csrfToken)
+    <script type="text/javascript" $!nonceAttr>
+        ## Requests made by scripts, which do not submit a form, carry the CSRF token in a header when it is required.
+        ## The token is never sent to another origin.
+        jQuery.ajaxPrefilter(function (options, originalOptions, jqXHR) {
+            if (!options.crossDomain) {
+                jqXHR.setRequestHeader("X-CSRF-TOKEN", "$_csrfToken");
+            }
+        });
+    </script>
+    #end
     #set($jqueryImported = true)
 #end

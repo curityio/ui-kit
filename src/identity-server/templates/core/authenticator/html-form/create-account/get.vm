@@ -37,6 +37,7 @@
 #parse("fragments/credential-operation-details")
 
 <form method="post" class="login-form">
+    #parse("fragments/csrf-token")
 <div class="center">
     <h1 class="mt1">#message("${_templatePrefix}.view.create-account")</h1>
     <p>#message("authenticator.html-form.create-account.view.description")</p>

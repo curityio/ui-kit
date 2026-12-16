@@ -50,7 +50,6 @@
     'siths': 'ion-card',
     'totp': 'ion-clock',
     'github': 'ion-social-github',
-    'twitter': 'ion-x',
     'linkedin': 'ion-social-linkedin',
     'dropbox': 'ion-social-dropbox',
     'aws': 'ion-aws',

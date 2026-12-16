@@ -28,6 +28,7 @@
 
 #define($_body)
 <form id="select-device-form" method="post" action="$!_action">
+    #parse("fragments/csrf-token")
     <input type="hidden" name="device" id="selected-device-id" value="$!_singleDeviceId">
     <input type="hidden" name="displayName" id="selected-device-displayName" value="$!_singleDeviceName">
     <input type="hidden" name="factor" id="selected-factor">

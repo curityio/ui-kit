@@ -1,0 +1,21 @@
+#*
+ * Copyright (C) 2026 Curity AB. All rights reserved.
+ *
+ * The contents of this file are the property of Curity AB.
+ * You may not copy or use this file, in either source code
+ * or executable form, except in compliance with terms
+ * set by Curity AB.
+ *
+ * For further information, please contact Curity AB.
+ *#
+
+#*
+ * This template adds the CSRF token of the session to a form. It must be parsed inside the form element of every form
+ * that is posted to an authenticator or to an authentication action, because the server rejects a form without
+ * the token when CSRF token validation is enabled. Nothing is added to the form when it is not enabled.
+ *
+ * Do not use it in a form that is posted to another site, as that would disclose the token to that site.
+ *#
+#if ($_csrfTokenValidationEnabled && $_csrfToken)
+<input type="hidden" name="_csrfToken" value="$_csrfToken"/>
+#end

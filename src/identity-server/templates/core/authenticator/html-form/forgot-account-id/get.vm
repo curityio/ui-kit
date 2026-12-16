@@ -41,6 +41,7 @@
 
 #define($_body)
     <form method="post">
+        #parse("fragments/csrf-token")
 
         <div class="center">
             <h1>#message("authenticator.html-form.forgot-account-id.view.head1")</h1>

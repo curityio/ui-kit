@@ -42,6 +42,7 @@
 #parse("fragments/credential-operation-details")
 
 <form method="post" action="$_actionUrl">
+    #parse("fragments/csrf-token")
 
     <p>#message("authentication-action.reset-password.view.p1")</p>
 

@@ -16,6 +16,7 @@
 </div>
 
 <form method="post">
+    #parse("fragments/csrf-token")
     #if ($_error)
         #if ($_error == "incorrectCode")
             <div class="alert alert-danger" id="error">#message("${_templatePrefix}.view.incorrect.code")</div>

@@ -48,6 +48,7 @@
 #parse("fragments/credential-operation-details")
 
 <form method="post" action="$_authUrl">
+    #parse("fragments/csrf-token")
 
     #if ($_errors)
         #set($_errorClassPassword = "is-error is-error-danger")

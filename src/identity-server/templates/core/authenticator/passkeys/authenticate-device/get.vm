@@ -29,6 +29,7 @@
 </div>
 
 <form id="assertionForm" method="post" class="login-form hidden">
+    #parse("fragments/csrf-token")
     <input type="hidden" name="json"/>
     <input type="hidden" name="platform_attachment_not_supported"/>
 </form>
@@ -57,6 +58,7 @@
     #end
     #if ($_promptForUsername)
         <form id="usernameForm">
+            #parse("fragments/csrf-token")
             <div class="form-field">
                 <label for="userName">#message("${_templatePrefix}.view.username")</label>
                 <input type="text" name="userName" class="block full-width mb1 field-light" autocapitalize="none"
