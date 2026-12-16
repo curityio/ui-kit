@@ -15,6 +15,7 @@
 
 #define($_body)
     <form id="continueForm" method="post" class="login-form">
+        #parse("fragments/csrf-token")
         <div class="area center">
             <p>
                 #message("${_templatePrefix}.view.description")

@@ -42,6 +42,7 @@
 
 #define($_body)
 <form action="$_action" method="post" autocomplete="off">
+    #parse("fragments/csrf-token")
 
     #if(!$!_hideForm)
         #if($_recipientOfCommunication)

@@ -37,6 +37,7 @@
 
 #define($_body)
 <form action="$_action" method="post" autocomplete="off">
+    #parse("fragments/csrf-token")
 
 <h1 class="center">#message("authenticator.totp.authenticate.view.enter-totp.title1")</h1>
 

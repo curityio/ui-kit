@@ -42,6 +42,7 @@
         #parse("fragments/credential-operation-details")
 
         <form method="post" #if ($_postBackUrl) action="$_postBackUrl" #end>
+            #parse("fragments/csrf-token")
             <h1 class="center">#message("authenticator.html-form.set-password.view.head1")</h1>
 
             <div class="form-password-reveal-form password-group">

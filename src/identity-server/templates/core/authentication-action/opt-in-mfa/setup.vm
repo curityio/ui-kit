@@ -25,6 +25,7 @@
 
     #foreach($_factor in $_availableFactors)
         <form method="POST" name="${_factor.acr}" class="no-bottom-padding no-top-padding">
+            #parse("fragments/csrf-token")
             <input type="hidden" name="acr" value="${_factor.acr}"/>
             <div class="form-field #if($icons_only_authenticator_chooser)form-field-social-icon#end mb1">
                 <button type="submit" value="${_factor.description}" class="button button-primary button-fullwidth button-social #if($icons_only_authenticator_chooser)button-social-icon#end #if($single_color_authenticator_chooser)button-social-single-color#end button-$_factor.type">
@@ -43,6 +44,7 @@
 
     #if($_isOptOutAllowed)
         <form method="POST" name="optOut" class="no-bottom-padding no-top-padding">
+            #parse("fragments/csrf-token")
             <input type="hidden" name="optOut" value="true"/>
             <div class="flex flex-column">
                 <button type="submit" value="Opt-out of second factor" class="button button-link">

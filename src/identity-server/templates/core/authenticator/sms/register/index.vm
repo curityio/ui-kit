@@ -36,6 +36,7 @@
 
 #define($_body)
 <form method="post" action="$!_registerUrl">
+    #parse("fragments/csrf-token")
 
 
         <div class="center">

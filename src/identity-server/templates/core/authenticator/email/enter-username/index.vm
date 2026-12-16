@@ -43,6 +43,7 @@
 #define($_body)
     #if ($_singleFactor)
     <form method="post">
+        #parse("fragments/csrf-token")
         #if ($_errors)
             #set($_errorClass = "is-error is-error-danger")
         #end

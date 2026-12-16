@@ -1,6 +1,7 @@
 #set ($page_symbol = $page_symbol_authenticate_pair_device)
 #define($_body)
 <form action="$_action" method="post" class="poller-onsuccess">
+    #parse("fragments/csrf-token")
     <input type="hidden" id="moveOn" name="moveOn" value="true"/>
     <h1 class="center">#message("authenticator.duo.register.view.link.device")</h1>
     #parse("fragments/auto-login")
