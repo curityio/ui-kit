@@ -42,7 +42,7 @@ import { useThrowErrorToAppErrorBoundary } from '../../util/useThrowErrorToAppEr
 import { useRefCallback } from '../../util/useRefCallBack';
 import { handleAuthenticationOrRegistrationStep } from './step-handlers/authentication-or-registration-step';
 import { isLink } from '../../util/link-predicates';
-import { getBotProtectionParameters } from '../bot-protection/bot-protection-token';
+import { getBotProtectionParameters, markBotProtectionReceived } from '../bot-protection/bot-protection-token';
 import { HTTP_METHODS } from '../../data-access/types/haapi-form.types';
 
 interface HaapiStepperProps {
@@ -482,6 +482,7 @@ async function processHaapiNextStep(params: ProcessHaapiNextStepParams): Promise
       : undefined;
   const request = createApiRequest(isLink(action) ? action : { action, payload }, botProtectionParameters);
   const nextStepResponse = await sendHaapiFetchRequest(request);
+  markBotProtectionReceived(nextStepResponse);
 
   switch (nextStepResponse.type) {
     case HAAPI_STEPS.REDIRECTION:

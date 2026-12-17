@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   getBotProtectionParameters,
   getBotProtectionToken,
+  markBotProtectionReceived,
   RECAPTCHA_ENTERPRISE,
   resetBotProtectionState,
   scriptUrl,
@@ -105,6 +106,65 @@ describe('bot-protection tokens (IS-12295)', () => {
     expect(api.execute).toHaveBeenCalledTimes(2);
   });
 
+  function turnstileApi() {
+    let callback: ((token: string) => void) | undefined;
+    let tokenCount = 0;
+    const api = {
+      render: vi.fn((_container: HTMLElement, options: { callback: (token: string) => void }) => {
+        callback = options.callback;
+        return `widget-${String(api.render.mock.calls.length)}`;
+      }),
+      execute: vi.fn(() => {
+        tokenCount += 1;
+        const token = `turnstile-token-${String(tokenCount)}`;
+        // settle later, so that overlapping requests would overwrite each other without the queue
+        setTimeout(() => callback?.(token), 0);
+      }),
+      reset: vi.fn(),
+      remove: vi.fn(),
+    };
+    (window as unknown as TestWindow).turnstile = api;
+    return api;
+  }
+
+  test('Turnstile: overlapping token requests are served one after the other, and all settle', async () => {
+    const api = turnstileApi();
+
+    const tokens = await Promise.all([
+      getBotProtectionToken(turnstile),
+      getBotProtectionToken(turnstile),
+      getBotProtectionToken(turnstile),
+    ]);
+
+    expect(tokens).toEqual(['turnstile-token-1', 'turnstile-token-2', 'turnstile-token-3']);
+    expect(api.render).toHaveBeenCalledTimes(1);
+    expect(api.execute).toHaveBeenCalledTimes(3);
+  });
+
+  test('a failed token request does not hold up the next one', async () => {
+    const api = turnstileApi();
+    // reCAPTCHA is not on the page, so this request fails
+    const failing = getBotProtectionToken(recaptcha);
+    const next = getBotProtectionToken(turnstile);
+
+    await expect(failing).rejects.toThrow('reCAPTCHA Enterprise is not available');
+    await expect(next).resolves.toBe('turnstile-token-1');
+    expect(api.execute).toHaveBeenCalledTimes(1);
+  });
+
+  test('Turnstile: a step with another action gets a widget rendered for that action', async () => {
+    const api = turnstileApi();
+
+    await getBotProtectionToken(turnstile);
+    await getBotProtectionToken({ ...turnstile, action: 'register' });
+    await getBotProtectionToken({ ...turnstile, action: 'register' });
+
+    expect(api.render).toHaveBeenCalledTimes(2);
+    expect(api.render.mock.calls[1][1]).toMatchObject({ sitekey: 'site-key-1', action: 'register' });
+    expect(api.remove).toHaveBeenCalledWith('widget-1');
+    expect(document.querySelectorAll('.bot-protection-widget')).toHaveLength(1);
+  });
+
   test('Turnstile errors reject the token request', async () => {
     let errorCallback: ((code: string) => boolean) | undefined;
     (window as unknown as TestWindow).turnstile = {
@@ -138,6 +198,45 @@ describe('bot-protection tokens (IS-12295)', () => {
       await expect(
         getBotProtectionParameters({ ...turnstile, tokenField: 'custom' }, () => Promise.resolve('tok'))
       ).resolves.toEqual({ custom: 'tok' });
+    });
+
+    test('no token while the step says an earlier check still covers its submissions', async () => {
+      const getToken = vi.fn(() => Promise.resolve('tok'));
+      const step = { metadata: { botProtection: { ...turnstile, tokenOptionalFor: 60 } } };
+
+      markBotProtectionReceived(step);
+
+      await expect(getBotProtectionParameters(step.metadata.botProtection, getToken)).resolves.toBeUndefined();
+      expect(getToken).not.toHaveBeenCalled();
+    });
+
+    test('a token once the time the step gave has run out', async () => {
+      vi.useFakeTimers();
+      try {
+        const step = { metadata: { botProtection: { ...turnstile, tokenOptionalFor: 60 } } };
+        markBotProtectionReceived(step);
+
+        vi.advanceTimersByTime(60_000);
+
+        await expect(
+          getBotProtectionParameters(step.metadata.botProtection, () => Promise.resolve('tok'))
+        ).resolves.toEqual({ _bot_protection_token: 'tok' });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    test('a token when the step needs one now, or was not recorded as received', async () => {
+      const now = { metadata: { botProtection: { ...turnstile, tokenOptionalFor: 0 } } };
+      markBotProtectionReceived(now);
+      const unrecorded = { ...turnstile, tokenOptionalFor: 60 };
+
+      await expect(
+        getBotProtectionParameters(now.metadata.botProtection, () => Promise.resolve('tok'))
+      ).resolves.toEqual({ _bot_protection_token: 'tok' });
+      await expect(getBotProtectionParameters(unrecorded, () => Promise.resolve('tok'))).resolves.toEqual({
+        _bot_protection_token: 'tok',
+      });
     });
 
     test('when no token can be obtained the request goes without one', async () => {

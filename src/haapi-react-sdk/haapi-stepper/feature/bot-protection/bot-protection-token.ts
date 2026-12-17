@@ -15,7 +15,9 @@ import type { HaapiBotProtection } from '../../data-access/types/haapi-step.type
  * Gets bot-protection tokens from Google reCAPTCHA Enterprise or Cloudflare Turnstile, as asked for by a step's
  * `metadata.botProtection` (IS-12295).
  *
- * Tokens are single use and short-lived, so one is requested for each submission, never in advance.
+ * Tokens are single use and short-lived, so one is requested for each submission, never in advance, and none while
+ * the step's `tokenOptionalFor` has not run out. Tokens are requested one at a time, because the Turnstile widget
+ * holds one token at a time.
  */
 
 export const RECAPTCHA_ENTERPRISE = 'recaptcha-enterprise';
@@ -39,6 +41,7 @@ interface Turnstile {
   render(container: HTMLElement, options: TurnstileRenderOptions): string;
   execute(widgetId: string): void;
   reset(widgetId: string): void;
+  remove(widgetId: string): void;
 }
 
 interface BotProtectionWindow {
@@ -55,7 +58,37 @@ interface PendingToken {
   reject: (error: Error) => void;
 }
 
-let turnstileWidget: { siteKey: string; id: string; pending: PendingToken | null } | null = null;
+interface TurnstileWidget {
+  siteKey: string;
+  action: string;
+  id: string;
+  container: HTMLElement;
+  pending: PendingToken | null;
+}
+
+let turnstileWidget: TurnstileWidget | null = null;
+
+let tokenQueue: Promise<unknown> = Promise.resolve();
+
+let receivedAt = new WeakMap<HaapiBotProtection, number>();
+
+/**
+ * Records when a step was received, which its `tokenOptionalFor` counts from. Steps that were not recorded need a
+ * token.
+ */
+export function markBotProtectionReceived(step: { metadata?: { botProtection?: HaapiBotProtection } } | null) {
+  const botProtection = step?.metadata?.botProtection;
+  if (botProtection) {
+    receivedAt.set(botProtection, Date.now());
+  }
+}
+
+function isTokenOptional(botProtection: HaapiBotProtection): boolean {
+  const received = receivedAt.get(botProtection);
+  const optionalFor = botProtection.tokenOptionalFor ?? 0;
+
+  return received !== undefined && optionalFor > 0 && Date.now() < received + optionalFor * 1000;
+}
 
 export function scriptUrl(botProtection: HaapiBotProtection): string {
   switch (botProtection.provider) {
@@ -127,7 +160,13 @@ function turnstileToken(botProtection: HaapiBotProtection): Promise<string> {
       }
     };
 
-    if (turnstileWidget?.siteKey !== botProtection.siteKey) {
+    // the action is fixed when the widget is rendered, so a step with another action needs another widget
+    if (turnstileWidget?.siteKey !== botProtection.siteKey || turnstileWidget.action !== botProtection.action) {
+      if (turnstileWidget) {
+        turnstile.remove(turnstileWidget.id);
+        turnstileWidget.container.remove();
+      }
+
       const container = document.createElement('div');
       container.className = 'bot-protection-widget';
       document.body.appendChild(container);
@@ -144,7 +183,7 @@ function turnstileToken(botProtection: HaapiBotProtection): Promise<string> {
           return true;
         },
       });
-      turnstileWidget = { siteKey: botProtection.siteKey, id, pending: null };
+      turnstileWidget = { siteKey: botProtection.siteKey, action: botProtection.action, id, container, pending: null };
     } else {
       // a widget holds one token at a time and tokens are single use
       turnstile.reset(turnstileWidget.id);
@@ -156,12 +195,19 @@ function turnstileToken(botProtection: HaapiBotProtection): Promise<string> {
 }
 
 /**
- * Gets a fresh token for the given step's bot protection.
+ * Gets a fresh token for the given step's bot protection, once all the tokens asked for before it are settled:
+ * resetting the shared Turnstile widget while a token is pending would leave that request waiting forever.
  */
-export async function getBotProtectionToken(botProtection: HaapiBotProtection): Promise<string> {
-  await loadScript(scriptUrl(botProtection));
+export function getBotProtectionToken(botProtection: HaapiBotProtection): Promise<string> {
+  const token = tokenQueue.then(async () => {
+    await loadScript(scriptUrl(botProtection));
 
-  return botProtection.provider === TURNSTILE ? turnstileToken(botProtection) : recaptchaToken(botProtection);
+    return botProtection.provider === TURNSTILE ? turnstileToken(botProtection) : recaptchaToken(botProtection);
+  });
+
+  tokenQueue = token.catch(() => undefined);
+
+  return token;
 }
 
 /**
@@ -173,7 +219,7 @@ export async function getBotProtectionParameters(
   botProtection: HaapiBotProtection | undefined,
   getToken: (botProtection: HaapiBotProtection) => Promise<string> = getBotProtectionToken
 ): Promise<Record<string, string> | undefined> {
-  if (!botProtection) {
+  if (!botProtection || isTokenOptional(botProtection)) {
     return undefined;
   }
 
@@ -189,4 +235,6 @@ export async function getBotProtectionParameters(
 export function resetBotProtectionState() {
   loadedScripts.clear();
   turnstileWidget = null;
+  tokenQueue = Promise.resolve();
+  receivedAt = new WeakMap();
 }

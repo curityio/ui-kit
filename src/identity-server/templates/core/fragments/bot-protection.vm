@@ -16,10 +16,11 @@
  * provider (Google reCAPTCHA Enterprise or Cloudflare Turnstile) whenever a form is posted to the authenticator, and
  * sends it in a hidden field. Templates need no changes for this.
  *
- * $_botProtection is set by the server; $_botProtection.required is false while an earlier check in the session
- * still covers the next request, and then nothing is loaded.
+ * $_botProtection is set by the server. While an earlier check in the session still covers the next requests, the
+ * script asks for no token until that time ($_botProtection.tokenOptionalFor seconds) has run out; it is loaded
+ * anyway, so that a page left open past it can still get one.
  *#
-#if ($_botProtection && $_botProtection.required && $_botProtection.configJson)
+#if ($_botProtection && $_botProtection.configJson)
     #if ($_cacheBustingHash)
         #set ($_botProtectionCacheBustingQuery = "?v=" + $_cacheBustingHash)
     #end

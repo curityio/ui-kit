@@ -367,8 +367,8 @@ export interface HaapiMetadata {
   /** View-specific data (e.g. localized accessibility messages) for the view that produced the response */
   viewData?: HaapiViewData;
   /**
-   * Present when the authenticator has bot protection enabled: every POST form submission in this step must carry
-   * a fresh token from the provider, in the field named by `tokenField`.
+   * Present when the authenticator has bot protection enabled: POST form submissions in this step must carry a fresh
+   * token from the provider, in the field named by `tokenField`, unless `tokenOptionalFor` says they need none yet.
    */
   botProtection?: HaapiBotProtection;
 }
@@ -385,4 +385,9 @@ export interface HaapiBotProtection {
   action: string;
   /** The name of the form field that carries the token. */
   tokenField: string;
+  /**
+   * For how many seconds after this step was received submissions need no token, because an earlier check in the
+   * session still covers them. `0` (or absent) means the next submission needs one.
+   */
+  tokenOptionalFor?: number;
 }
