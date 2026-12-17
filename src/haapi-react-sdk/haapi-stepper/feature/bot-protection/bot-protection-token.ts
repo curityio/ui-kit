@@ -13,7 +13,7 @@ import type { HaapiBotProtection } from '../../data-access/types/haapi-step.type
 
 /**
  * Gets bot-protection tokens from Google reCAPTCHA Enterprise or Cloudflare Turnstile, as asked for by a step's
- * `metadata.botProtection` (IS-12295).
+ * `metadata.botProtection`.
  *
  * Tokens are single use and short-lived, so one is requested for each submission, never in advance, and none while
  * the step's `tokenOptionalFor` has not run out. Tokens are requested one at a time, because the Turnstile widget
@@ -195,10 +195,38 @@ function createTurnstileContainer(): HTMLElement {
   return container;
 }
 
+let focusBeforeChallenge: HTMLElement | null = null;
+
+/**
+ * Shows or hides the challenge over the page. While it shows, the container is a modal dialog and has the focus, so
+ * that keyboard and screen-reader users learn that something waits for them; the focus goes back when it hides.
+ */
 function showChallenge(show: boolean) {
-  if (turnstileWidget) {
-    turnstileWidget.container.style.pointerEvents = show ? 'auto' : 'none';
-    turnstileWidget.container.style.background = show ? 'rgba(0, 0, 0, 0.4)' : '';
+  const container = turnstileWidget?.container;
+  if (!container) {
+    return;
+  }
+
+  const shown = container.getAttribute('role') === 'dialog';
+  container.style.pointerEvents = show ? 'auto' : 'none';
+  container.style.background = show ? 'rgba(0, 0, 0, 0.4)' : '';
+
+  if (show && !shown) {
+    focusBeforeChallenge = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    container.setAttribute('role', 'dialog');
+    container.setAttribute('aria-modal', 'true');
+    container.tabIndex = -1;
+    // the widget's iframe is named by the provider; the container is the fallback
+    (container.querySelector('iframe') ?? container).focus();
+  } else if (!show && shown) {
+    container.removeAttribute('role');
+    container.removeAttribute('aria-modal');
+    container.removeAttribute('tabindex');
+    const active = document.activeElement;
+    if ((!active || active === document.body || container.contains(active)) && focusBeforeChallenge?.isConnected) {
+      focusBeforeChallenge.focus();
+    }
+    focusBeforeChallenge = null;
   }
 }
 
@@ -361,6 +389,7 @@ export function resetBotProtectionState() {
   loadedScripts.clear();
   readyScripts.clear();
   turnstileWidget = null;
+  focusBeforeChallenge = null;
   tokenQueue = Promise.resolve();
   receivedAt = new WeakMap();
 }

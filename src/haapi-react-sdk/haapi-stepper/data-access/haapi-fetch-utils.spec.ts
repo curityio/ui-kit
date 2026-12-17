@@ -150,7 +150,7 @@ describe(createRequestForForm.name, () => {
   });
 });
 
-describe('extra parameters (IS-12295 bot-protection token)', () => {
+describe('extra parameters (bot-protection token)', () => {
   const token = { _bot_protection_token: 'tok' };
 
   test('are added to a form-urlencoded POST body, even though no field declares them', () => {

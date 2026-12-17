@@ -10,7 +10,7 @@
  *#
 
 #*
- * Bot protection (IS-12295).
+ * Bot protection.
  *
  * On pages of an authenticator with bot protection enabled, this loads a script that gets a token from the
  * provider (Google reCAPTCHA Enterprise or Cloudflare Turnstile) whenever a form is posted to the authenticator, and

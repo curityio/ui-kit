@@ -61,7 +61,7 @@
     #set ($connectSrc = "connect-src 'self';")
 #end
 
-## Bot protection (IS-12295): allow the provider's script, iframes and calls on pages that need a token
+## Bot protection: allow the provider's script, iframes and calls on pages that need a token
 #set ($botProtectionScriptSrc = "")
 #if ($_botProtection)
     #if ($_botProtection.scriptSrc && $_botProtection.scriptSrc != "")

@@ -5,11 +5,13 @@ on:
     paths:
       - 'src/haapi-react-app/**'
       - 'src/haapi-react-sdk/**'
+      - 'src/identity-server/scripts/**'
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'src/haapi-react-app/**'
       - 'src/haapi-react-sdk/**'
+      - 'src/identity-server/scripts/**'
   workflow_dispatch:
 
 jobs:
@@ -55,3 +57,6 @@ jobs:
 
       - name: App — Run Tests
         run: npm run test -w src/haapi-react-app -- run
+
+      - name: Identity Server page scripts — Run Tests
+        run: npm run test -w @curity/ui-kit-identity-server -- run

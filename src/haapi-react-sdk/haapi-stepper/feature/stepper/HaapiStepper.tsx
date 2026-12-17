@@ -478,7 +478,8 @@ async function processHaapiNextStep(params: ProcessHaapiNextStepParams): Promise
     });
   }
 
-  // IS-12295: a step of a bot-protected authenticator needs a fresh token with each form it submits
+  // a step of a bot-protected authenticator needs a fresh token with each form it submits; it goes in the body, so
+  // forms of other methods (PATCH, DELETE) get none: no HAAPI form uses them today
   const botProtection = currentStep?.metadata?.botProtection;
   const botProtectionParameters =
     !isLink(action) && sendsExtraParameters(action.model.method)

@@ -35,7 +35,7 @@ const recaptcha: HaapiBotProtection = { ...turnstile, provider: RECAPTCHA_ENTERP
 
 type TestWindow = Record<string, unknown>;
 
-describe('bot-protection tokens (IS-12295)', () => {
+describe('bot-protection tokens', () => {
   beforeEach(() => {
     resetBotProtectionState();
     // load scripts "instantly": call the onload callback when the script element is added
@@ -295,6 +295,35 @@ describe('bot-protection tokens (IS-12295)', () => {
       expect(TOKEN_TIMEOUT_MS).toBeLessThan(INTERACTIVE_TIMEOUT_MS);
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  test('Turnstile: a challenge takes the focus as a modal dialog, and gives it back once solved', async () => {
+    const { api, call } = silentTurnstile();
+    const submit = document.createElement('button');
+    document.body.appendChild(submit);
+    submit.focus();
+
+    try {
+      const token = getBotProtectionToken(turnstile);
+      await vi.waitFor(() => expect(api.execute).toHaveBeenCalledTimes(1));
+      const container = document.querySelector<HTMLElement>('.bot-protection-widget')!;
+      expect(container.getAttribute('role')).toBeNull();
+
+      call('before-interactive-callback');
+      expect(container.getAttribute('role')).toBe('dialog');
+      expect(container.getAttribute('aria-modal')).toBe('true');
+      expect(document.activeElement).toBe(container);
+
+      call('after-interactive-callback');
+      expect(container.getAttribute('role')).toBeNull();
+      expect(container.getAttribute('aria-modal')).toBeNull();
+      expect(document.activeElement).toBe(submit);
+
+      call('callback', 'solved');
+      await expect(token).resolves.toBe('solved');
+    } finally {
+      submit.remove();
     }
   });
 

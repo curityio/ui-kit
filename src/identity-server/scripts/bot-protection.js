@@ -10,7 +10,7 @@
  */
 
 /**
- * Bot protection for authenticator pages (IS-12295).
+ * Bot protection for authenticator pages.
  *
  * Loaded by fragments/bot-protection.vm on pages of an authenticator with bot protection enabled. Whenever a form is
  * posted to one of the authenticator's endpoints, it gets a fresh token from the provider (Google reCAPTCHA
@@ -19,7 +19,9 @@
  *
  * Tokens are single use and short-lived, so one is requested at submit time, never on page load. While an earlier
  * check in the session still covers requests (config.tokenOptionalFor seconds after the page was rendered), none is
- * requested at all. Tokens are requested one at a time, because the provider's widget holds one token at a time.
+ * requested at all. Responses to script requests tell how long that still is (WINDOW_HEADER), so a script that keeps
+ * sending requests, like a poller, needs a token only when the window has run out, and not for every request after.
+ * Tokens are requested one at a time, because the provider's widget holds one token at a time.
  *
  * Forms are submitted in two ways, and both are handled:
  * - by the user (or requestSubmit()), which fires a "submit" event, caught here in the capture phase;
@@ -29,7 +31,8 @@
  * If no token can be obtained (for example, the provider's script is blocked, or the provider does not answer within
  * TOKEN_TIMEOUT_MS), the form is submitted without one and the server responds with its bot-protection error.
  *
- * When Turnstile decides that the user must solve a challenge, its widget is shown over the page.
+ * When Turnstile decides that the user must solve a challenge, its widget is shown over the page, as a modal dialog
+ * that has the focus.
  */
 (function () {
     "use strict";
@@ -51,6 +54,8 @@
 
     var ONLOAD_CALLBACK = "__curityBotProtectionOnload";
     var UNCHECKED_METHODS = ["GET", "HEAD", "OPTIONS"];
+    // for how many more seconds requests need no token, sent by the server on requests that passed the check
+    var WINDOW_HEADER = "X-Bot-Protection-Token-Optional-For";
     // how long to wait for a token before sending the request without one
     var TOKEN_TIMEOUT_MS = 30000;
     // how long a user has to solve an interactive challenge
@@ -62,6 +67,7 @@
     var turnstileWidgetId = null;
     var pendingTurnstile = null;
     var turnstileContainer = null;
+    var focusBeforeChallenge = null;
     var tokenQueue = Promise.resolve();
     var protectedPaths = (config.paths || []).map(normalizePath);
     // until then, an earlier check in the session covers the requests of this page
@@ -155,10 +161,38 @@
         return container;
     }
 
+    /**
+     * While the challenge shows, the container is a modal dialog and has the focus, so that keyboard and screen-reader
+     * users learn that something waits for them; the focus goes back when it hides.
+     */
     function showChallenge(show) {
-        if (turnstileContainer) {
-            turnstileContainer.style.pointerEvents = show ? "auto" : "none";
-            turnstileContainer.style.background = show ? "rgba(0, 0, 0, 0.4)" : "";
+        var container = turnstileContainer;
+
+        if (!container) {
+            return;
+        }
+
+        var shown = container.getAttribute("role") === "dialog";
+        container.style.pointerEvents = show ? "auto" : "none";
+        container.style.background = show ? "rgba(0, 0, 0, 0.4)" : "";
+
+        if (show && !shown) {
+            focusBeforeChallenge = document.activeElement;
+            container.setAttribute("role", "dialog");
+            container.setAttribute("aria-modal", "true");
+            container.tabIndex = -1;
+            // the widget's iframe is named by the provider; the container is the fallback
+            (container.querySelector("iframe") || container).focus();
+        } else if (!show && shown) {
+            container.removeAttribute("role");
+            container.removeAttribute("aria-modal");
+            container.removeAttribute("tabindex");
+            var active = document.activeElement;
+            if ((!active || active === document.body || container.contains(active)) && focusBeforeChallenge &&
+                focusBeforeChallenge !== document.body && document.contains(focusBeforeChallenge)) {
+                focusBeforeChallenge.focus();
+            }
+            focusBeforeChallenge = null;
         }
     }
 
@@ -292,7 +326,15 @@
     }
 
     function requestNeedsToken(method, target) {
-        if (UNCHECKED_METHODS.indexOf(String(method || "GET").toUpperCase()) >= 0 || Date.now() < tokenOptionalUntil) {
+        return Date.now() >= tokenOptionalUntil && isCheckedRequest(method, target);
+    }
+
+    /**
+     * Whether the server checks the request: it is not a GET, HEAD or OPTIONS, and goes to one of the authenticator's
+     * endpoints.
+     */
+    function isCheckedRequest(method, target) {
+        if (UNCHECKED_METHODS.indexOf(String(method || "GET").toUpperCase()) >= 0) {
             return false;
         }
 
@@ -312,6 +354,48 @@
 
         return protectedPaths.some(function (path) {
             return pathname === path || pathname.indexOf(path + "/") === 0;
+        });
+    }
+
+    /**
+     * Moves the window by what the server said in a response; nothing when it said nothing.
+     */
+    function noteWindow(value) {
+        if (value === null || value === undefined || value === "") {
+            return;
+        }
+
+        var seconds = Number(value);
+
+        if (isFinite(seconds) && seconds >= 0) {
+            tokenOptionalUntil = Date.now() + seconds * 1000;
+        }
+    }
+
+    /**
+     * Reads the window from the response headers as soon as they arrive, before the page's own handlers see the
+     * response and maybe send the next request.
+     */
+    function watchWindow(xhr) {
+        var seen = false;
+
+        function onChange() {
+            if (!seen && xhr.readyState >= 2) {
+                seen = true;
+                xhr.removeEventListener("readystatechange", onChange);
+                noteWindow(xhr.getResponseHeader(WINDOW_HEADER));
+            }
+        }
+
+        xhr.addEventListener("readystatechange", onChange);
+    }
+
+    function watchResponse(response) {
+        return response.then(function (result) {
+            if (result && result.headers) {
+                noteWindow(result.headers.get(WINDOW_HEADER));
+            }
+            return result;
         });
     }
 
@@ -449,7 +533,13 @@
             var args = arguments;
             var request = xhr.__botProtectionRequest;
 
-            if (!request || !request.async || !requestNeedsToken(request.method, request.url)) {
+            if (!request || !isCheckedRequest(request.method, request.url)) {
+                return nativeSend.apply(xhr, args);
+            }
+
+            watchWindow(xhr);
+
+            if (!request.async || !requestNeedsToken(request.method, request.url)) {
                 return nativeSend.apply(xhr, args);
             }
 
@@ -476,19 +566,23 @@
             var url = isRequest ? input.url : String(input);
             var self = this;
 
-            if (!requestNeedsToken(method, url)) {
+            if (!isCheckedRequest(method, url)) {
                 return nativeFetch.apply(self, arguments);
+            }
+
+            if (!requestNeedsToken(method, url)) {
+                return watchResponse(nativeFetch.apply(self, arguments));
             }
 
             return getTokenOrEmpty().then(function (token) {
                 if (!token) {
-                    return nativeFetch.call(self, input, init);
+                    return watchResponse(nativeFetch.call(self, input, init));
                 }
 
                 var headers = new Headers((init && init.headers) || (isRequest ? input.headers : undefined));
                 headers.set(config.tokenHeader, token);
 
-                return nativeFetch.call(self, input, Object.assign({}, init, {headers: headers}));
+                return watchResponse(nativeFetch.call(self, input, Object.assign({}, init, {headers: headers})));
             });
         };
     }

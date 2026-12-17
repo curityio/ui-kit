@@ -1173,7 +1173,7 @@ describe('HaapiStepper', () => {
     });
   });
 
-  describe('Bot protection (IS-12295)', () => {
+  describe('Bot protection', () => {
     const botProtection = {
       provider: 'recaptcha-enterprise',
       siteKey: 'site-key',

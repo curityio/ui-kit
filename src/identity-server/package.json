@@ -22,7 +22,8 @@
     "watch:ui": "vite build --watch --mode ui",
     "dev": "concurrently \"npm run watch:styles\" \"npm run watch:ui\"",
     "unzip-libs": "node unzip-libs.mjs",
-    "clean-libs": "find ../../lib -mindepth 1  -maxdepth 1 ! -name '.gitignore' ! -name 'ui-kit-runtime.zip' -exec rm -rf {} +"
+    "clean-libs": "find ../../lib -mindepth 1  -maxdepth 1 ! -name '.gitignore' ! -name 'ui-kit-runtime.zip' -exec rm -rf {} +",
+    "test": "vitest"
   },
   "dependencies": {
     "@curity/ui-kit-css": "^1.0.0",
@@ -32,8 +33,10 @@
     "browser-sync": "^3.0.2",
     "concurrently": "^8.2.2",
     "extract-zip": "^2.0.1",
+    "jsdom": "^29.1.1",
     "node-env-file": "^0.1.8",
     "vite": "^7.1.5",
-    "vite-plugin-static-copy": "^3.1.2"
+    "vite-plugin-static-copy": "^3.1.2",
+    "vitest": "^4.1.11"
   }
 }

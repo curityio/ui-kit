@@ -29,7 +29,7 @@ export function createSharedPlugins(): PluginOption[] {
           dest: "webroot/assets/images",
         },
         {
-          // plain browser script, served as is (IS-12295)
+          // plain browser script, served as is
           src: "./scripts/bot-protection.js",
           dest: "webroot/assets/js",
         },
