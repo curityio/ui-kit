@@ -11,12 +11,15 @@
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
+  forgetBotProtectionWindow,
   getBotProtectionParameters,
   getBotProtectionToken,
   markBotProtectionReceived,
+  INTERACTIVE_TIMEOUT_MS,
   RECAPTCHA_ENTERPRISE,
   resetBotProtectionState,
   scriptUrl,
+  TOKEN_TIMEOUT_MS,
   TURNSTILE,
 } from './bot-protection-token';
 import type { HaapiBotProtection } from '../../data-access/types/haapi-step.types';
@@ -186,6 +189,115 @@ describe('bot-protection tokens (IS-12295)', () => {
     await expect(getBotProtectionToken(recaptcha)).rejects.toThrow('reCAPTCHA Enterprise is not available');
   });
 
+  type TurnstileOptions = Record<string, (arg?: string) => unknown>;
+
+  /** A Turnstile that never answers by itself: tests call its callbacks. */
+  function silentTurnstile() {
+    let options: TurnstileOptions = {};
+    const api = {
+      render: vi.fn((_container: HTMLElement, renderOptions: TurnstileOptions) => {
+        options = renderOptions;
+        return 'widget-1';
+      }),
+      execute: vi.fn(),
+      reset: vi.fn(),
+      remove: vi.fn(),
+    };
+    (window as unknown as TestWindow).turnstile = api;
+    return { api, call: (name: string, arg?: string) => options[name](arg) };
+  }
+
+  test('Turnstile: a timed-out challenge and an unsupported browser reject the token request', async () => {
+    const { api, call } = silentTurnstile();
+
+    const timedOut = getBotProtectionToken(turnstile);
+    await vi.waitFor(() => expect(api.execute).toHaveBeenCalledTimes(1));
+    call('timeout-callback');
+    await expect(timedOut).rejects.toThrow('not solved in time');
+
+    const unsupported = getBotProtectionToken(turnstile);
+    await vi.waitFor(() => expect(api.execute).toHaveBeenCalledTimes(2));
+    call('unsupported-callback');
+    await expect(unsupported).rejects.toThrow('does not support this browser');
+
+    expect(api.render.mock.calls[0][1]).toMatchObject({ 'refresh-expired': 'never', 'refresh-timeout': 'never' });
+  });
+
+  test('a provider that does not answer in time fails the request, and the next one gets a token', async () => {
+    vi.useFakeTimers();
+    try {
+      const { api, call } = silentTurnstile();
+
+      const stuck = getBotProtectionToken(turnstile);
+      const stuckResult = expect(stuck).rejects.toThrow('No bot-protection token in time');
+      const next = getBotProtectionToken(turnstile);
+      await vi.advanceTimersByTimeAsync(TOKEN_TIMEOUT_MS);
+      await stuckResult;
+
+      await vi.waitFor(() => expect(api.execute).toHaveBeenCalledTimes(2));
+      expect(api.reset).toHaveBeenCalledTimes(1);
+      call('callback', 'next-token');
+      await expect(next).resolves.toBe('next-token');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('a script that never loads fails the request in time, and is loaded again for the next one', async () => {
+    vi.useFakeTimers();
+    try {
+      // the first script never calls back, the next one does (as set up in beforeEach)
+      const appendChild = vi.spyOn(document.head, 'appendChild').mockImplementationOnce(node => node);
+      const execute = vi.fn().mockResolvedValue('recaptcha-token');
+      (window as unknown as TestWindow).grecaptcha = {
+        enterprise: {
+          ready: (cb: () => void) => {
+            cb();
+          },
+          execute,
+        },
+      };
+
+      const stuck = getBotProtectionToken(recaptcha);
+      const stuckResult = expect(stuck).rejects.toThrow('No bot-protection token in time');
+      await vi.advanceTimersByTimeAsync(TOKEN_TIMEOUT_MS);
+      await stuckResult;
+      expect(execute).not.toHaveBeenCalled();
+
+      await expect(getBotProtectionToken(recaptcha)).resolves.toBe('recaptcha-token');
+      expect(appendChild).toHaveBeenCalledTimes(2);
+      expect(execute).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('Turnstile: an interactive challenge is shown over the page, and the user gets longer to solve it', async () => {
+    vi.useFakeTimers();
+    try {
+      const { api, call } = silentTurnstile();
+
+      const token = getBotProtectionToken(turnstile);
+      await vi.waitFor(() => expect(api.execute).toHaveBeenCalledTimes(1));
+      const container = document.querySelector<HTMLElement>('.bot-protection-widget')!;
+      expect(container.style.position).toBe('fixed');
+      expect(container.style.pointerEvents).toBe('none');
+
+      call('before-interactive-callback');
+      expect(container.style.pointerEvents).toBe('auto');
+
+      await vi.advanceTimersByTimeAsync(TOKEN_TIMEOUT_MS);
+      call('after-interactive-callback');
+      expect(container.style.pointerEvents).toBe('none');
+      call('callback', 'solved');
+
+      await expect(token).resolves.toBe('solved');
+      expect(TOKEN_TIMEOUT_MS).toBeLessThan(INTERACTIVE_TIMEOUT_MS);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   describe(getBotProtectionParameters.name, () => {
     test('no bot protection, no parameters', async () => {
       const getToken = vi.fn();
@@ -208,6 +320,17 @@ describe('bot-protection tokens (IS-12295)', () => {
 
       await expect(getBotProtectionParameters(step.metadata.botProtection, getToken)).resolves.toBeUndefined();
       expect(getToken).not.toHaveBeenCalled();
+    });
+
+    test('a token again once the server rejected a submission of the step', async () => {
+      const step = { metadata: { botProtection: { ...turnstile, tokenOptionalFor: 60 } } };
+      markBotProtectionReceived(step);
+
+      forgetBotProtectionWindow(step.metadata.botProtection);
+
+      await expect(
+        getBotProtectionParameters(step.metadata.botProtection, () => Promise.resolve('tok'))
+      ).resolves.toEqual({ _bot_protection_token: 'tok' });
     });
 
     test('a token once the time the step gave has run out', async () => {

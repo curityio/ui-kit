@@ -17,7 +17,8 @@ import type { HaapiBotProtection } from '../../data-access/types/haapi-step.type
  *
  * Tokens are single use and short-lived, so one is requested for each submission, never in advance, and none while
  * the step's `tokenOptionalFor` has not run out. Tokens are requested one at a time, because the Turnstile widget
- * holds one token at a time.
+ * holds one token at a time. A token that takes longer than `TOKEN_TIMEOUT_MS` (longer while the user solves a
+ * Turnstile challenge, which is shown over the page) fails, so that a provider that does not answer holds up nothing.
  */
 
 export const RECAPTCHA_ENTERPRISE = 'recaptcha-enterprise';
@@ -33,8 +34,14 @@ interface TurnstileRenderOptions {
   action: string;
   execution: 'execute';
   appearance: 'interaction-only';
+  'refresh-expired': 'never';
+  'refresh-timeout': 'never';
   callback: (token: string) => void;
   'error-callback': (code: string) => boolean;
+  'timeout-callback': () => void;
+  'unsupported-callback': () => void;
+  'before-interactive-callback': () => void;
+  'after-interactive-callback': () => void;
 }
 
 interface Turnstile {
@@ -51,11 +58,25 @@ interface BotProtectionWindow {
 
 const ONLOAD_CALLBACK = '__curityHaapiBotProtectionOnload';
 
+/** How long to wait for a token before sending the request without one. */
+export const TOKEN_TIMEOUT_MS = 30_000;
+
+/** How long a user has to solve an interactive Turnstile challenge. */
+export const INTERACTIVE_TIMEOUT_MS = 300_000;
+
 const loadedScripts = new Map<string, Promise<void>>();
+
+const readyScripts = new Set<string>();
+
+interface Deadline {
+  expired: boolean;
+  extend(ms: number): void;
+}
 
 interface PendingToken {
   resolve: (token: string) => void;
   reject: (error: Error) => void;
+  deadline: Deadline;
 }
 
 interface TurnstileWidget {
@@ -80,6 +101,17 @@ export function markBotProtectionReceived(step: { metadata?: { botProtection?: H
   const botProtection = step?.metadata?.botProtection;
   if (botProtection) {
     receivedAt.set(botProtection, Date.now());
+  }
+}
+
+/**
+ * Makes the step's next submissions carry a token, whatever its `tokenOptionalFor` says: to be called when the server
+ * rejected a submission of the step for lack of one (for example, because the session that held the earlier check
+ * was lost).
+ */
+export function forgetBotProtectionWindow(botProtection: HaapiBotProtection | undefined) {
+  if (botProtection) {
+    receivedAt.delete(botProtection);
   }
 }
 
@@ -109,6 +141,7 @@ function loadScript(url: string): Promise<void> {
 
   const loading = new Promise<void>((resolve, reject) => {
     (window as unknown as Record<string, unknown>)[ONLOAD_CALLBACK] = () => {
+      readyScripts.add(url);
       resolve();
     };
 
@@ -116,7 +149,9 @@ function loadScript(url: string): Promise<void> {
     script.src = url;
     script.async = true;
     script.onerror = () => {
-      loadedScripts.delete(url);
+      if (loadedScripts.get(url) === loading) {
+        loadedScripts.delete(url);
+      }
       reject(new Error("The bot-protection provider's script could not be loaded"));
     };
     document.head.appendChild(script);
@@ -140,7 +175,47 @@ function recaptchaToken(botProtection: HaapiBotProtection): Promise<string> {
   });
 }
 
-function turnstileToken(botProtection: HaapiBotProtection): Promise<string> {
+/**
+ * The widget's container covers the page, but lets clicks through and shows nothing until the user has to solve a
+ * challenge, which would otherwise be easy to miss.
+ */
+function createTurnstileContainer(): HTMLElement {
+  const container = document.createElement('div');
+  container.className = 'bot-protection-widget';
+  Object.assign(container.style, {
+    position: 'fixed',
+    inset: '0',
+    zIndex: '2147483647',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    pointerEvents: 'none',
+  });
+  document.body.appendChild(container);
+  return container;
+}
+
+function showChallenge(show: boolean) {
+  if (turnstileWidget) {
+    turnstileWidget.container.style.pointerEvents = show ? 'auto' : 'none';
+    turnstileWidget.container.style.background = show ? 'rgba(0, 0, 0, 0.4)' : '';
+  }
+}
+
+function settleTurnstile(error: Error | null, token?: string) {
+  const pending = turnstileWidget?.pending;
+  if (turnstileWidget) {
+    turnstileWidget.pending = null;
+  }
+  showChallenge(false);
+  if (error) {
+    pending?.reject(error);
+  } else {
+    pending?.resolve(token ?? '');
+  }
+}
+
+function turnstileToken(botProtection: HaapiBotProtection, deadline: Deadline): Promise<string> {
   const turnstile = (window as unknown as BotProtectionWindow).turnstile;
 
   if (!turnstile) {
@@ -148,18 +223,6 @@ function turnstileToken(botProtection: HaapiBotProtection): Promise<string> {
   }
 
   return new Promise<string>((resolve, reject) => {
-    const settle = (error: Error | null, token?: string) => {
-      const pending = turnstileWidget?.pending;
-      if (turnstileWidget) {
-        turnstileWidget.pending = null;
-      }
-      if (error) {
-        pending?.reject(error);
-      } else {
-        pending?.resolve(token ?? '');
-      }
-    };
-
     // the action is fixed when the widget is rendered, so a step with another action needs another widget
     if (turnstileWidget?.siteKey !== botProtection.siteKey || turnstileWidget.action !== botProtection.action) {
       if (turnstileWidget) {
@@ -167,9 +230,7 @@ function turnstileToken(botProtection: HaapiBotProtection): Promise<string> {
         turnstileWidget.container.remove();
       }
 
-      const container = document.createElement('div');
-      container.className = 'bot-protection-widget';
-      document.body.appendChild(container);
+      const container = createTurnstileContainer();
 
       // invisible unless the provider decides the user must interact (managed mode)
       const id = turnstile.render(container, {
@@ -177,11 +238,21 @@ function turnstileToken(botProtection: HaapiBotProtection): Promise<string> {
         action: botProtection.action,
         execution: 'execute',
         appearance: 'interaction-only',
-        callback: token => settle(null, token),
+        // the widget is reset before each token, and a timed-out challenge fails the request
+        'refresh-expired': 'never',
+        'refresh-timeout': 'never',
+        callback: token => settleTurnstile(null, token),
         'error-callback': code => {
-          settle(new Error(`Turnstile error ${code}`));
+          settleTurnstile(new Error(`Turnstile error ${code}`));
           return true;
         },
+        'timeout-callback': () => settleTurnstile(new Error('The Turnstile challenge was not solved in time')),
+        'unsupported-callback': () => settleTurnstile(new Error('Turnstile does not support this browser')),
+        'before-interactive-callback': () => {
+          turnstileWidget?.pending?.deadline.extend(INTERACTIVE_TIMEOUT_MS);
+          showChallenge(true);
+        },
+        'after-interactive-callback': () => showChallenge(false),
       });
       turnstileWidget = { siteKey: botProtection.siteKey, action: botProtection.action, id, container, pending: null };
     } else {
@@ -189,7 +260,7 @@ function turnstileToken(botProtection: HaapiBotProtection): Promise<string> {
       turnstile.reset(turnstileWidget.id);
     }
 
-    turnstileWidget.pending = { resolve, reject };
+    turnstileWidget.pending = { resolve, reject, deadline };
     turnstile.execute(turnstileWidget.id);
   });
 }
@@ -199,15 +270,69 @@ function turnstileToken(botProtection: HaapiBotProtection): Promise<string> {
  * resetting the shared Turnstile widget while a token is pending would leave that request waiting forever.
  */
 export function getBotProtectionToken(botProtection: HaapiBotProtection): Promise<string> {
-  const token = tokenQueue.then(async () => {
-    await loadScript(scriptUrl(botProtection));
+  const token = tokenQueue.then(() =>
+    withDeadline(botProtection, async deadline => {
+      await loadScript(scriptUrl(botProtection));
 
-    return botProtection.provider === TURNSTILE ? turnstileToken(botProtection) : recaptchaToken(botProtection);
-  });
+      if (deadline.expired) {
+        // the queue has moved on: this request must not take the widget from the next one
+        throw new Error('No bot-protection token in time');
+      }
+
+      return botProtection.provider === TURNSTILE
+        ? turnstileToken(botProtection, deadline)
+        : recaptchaToken(botProtection);
+    })
+  );
 
   tokenQueue = token.catch(() => undefined);
 
   return token;
+}
+
+/**
+ * Rejects when the token takes longer than `TOKEN_TIMEOUT_MS` (extended while the user solves a challenge), so that a
+ * provider that never answers cannot hold up this request, nor every request queued after it.
+ */
+function withDeadline(
+  botProtection: HaapiBotProtection,
+  getTokenBefore: (deadline: Deadline) => Promise<string>
+): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline: Deadline = {
+      expired: false,
+      extend(ms: number) {
+        clearTimeout(timer);
+        timer = setTimeout(expire, ms);
+      },
+    };
+
+    function expire() {
+      deadline.expired = true;
+      const url = scriptUrl(botProtection);
+      if (!readyScripts.has(url)) {
+        // try loading it again next time
+        loadedScripts.delete(url);
+      }
+      // also releases the widget for the next token
+      settleTurnstile(new Error('No answer from the bot-protection provider in time'));
+      reject(new Error('No bot-protection token in time'));
+    }
+
+    deadline.extend(TOKEN_TIMEOUT_MS);
+
+    getTokenBefore(deadline).then(
+      token => {
+        clearTimeout(timer);
+        resolve(token);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error instanceof Error ? error : new Error(String(error)));
+      }
+    );
+  });
 }
 
 /**
@@ -234,6 +359,7 @@ export async function getBotProtectionParameters(
 /** For tests only. */
 export function resetBotProtectionState() {
   loadedScripts.clear();
+  readyScripts.clear();
   turnstileWidget = null;
   tokenQueue = Promise.resolve();
   receivedAt = new WeakMap();

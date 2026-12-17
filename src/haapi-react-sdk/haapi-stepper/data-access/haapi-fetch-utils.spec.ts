@@ -13,7 +13,7 @@ import { describe, test, expect } from 'vitest';
 import { HAAPI_FORM_FIELDS, HTTP_METHODS } from './types/haapi-form.types';
 import { MEDIA_TYPES } from './types/media.types';
 import { HaapiFormAction, HAAPI_ACTION_TYPES, HAAPI_FORM_ACTION_KINDS } from './types/haapi-action.types';
-import { createApiRequest, createRequestForUrl, createRequestForForm } from './haapi-fetch-utils';
+import { createApiRequest, createRequestForUrl, createRequestForForm, sendsExtraParameters } from './haapi-fetch-utils';
 import type { HaapiLink } from './types/haapi-step.types';
 
 describe(createApiRequest.name, () => {
@@ -29,6 +29,12 @@ describe(createApiRequest.name, () => {
 
     expect(createApiRequest({ action, payload })).toEqual(createRequestForForm({ action, payload }));
   });
+});
+
+test(sendsExtraParameters.name, () => {
+  const withBody = Object.values(HTTP_METHODS).filter(sendsExtraParameters);
+
+  expect(withBody).toEqual([HTTP_METHODS.POST, HTTP_METHODS.PUT]);
 });
 
 test(createRequestForUrl.name, () => {

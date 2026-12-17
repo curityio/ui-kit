@@ -10,7 +10,7 @@
  */
 
 import { ReactNode, RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { type ApiRequest, createApiRequest } from '../../data-access/haapi-fetch-utils';
+import { type ApiRequest, createApiRequest, sendsExtraParameters } from '../../data-access/haapi-fetch-utils';
 import { useHaapiFetch } from '../../data-access/useHaapiFetch';
 import {
   HAAPI_PROBLEM_STEPS,
@@ -42,8 +42,11 @@ import { useThrowErrorToAppErrorBoundary } from '../../util/useThrowErrorToAppEr
 import { useRefCallback } from '../../util/useRefCallBack';
 import { handleAuthenticationOrRegistrationStep } from './step-handlers/authentication-or-registration-step';
 import { isLink } from '../../util/link-predicates';
-import { getBotProtectionParameters, markBotProtectionReceived } from '../bot-protection/bot-protection-token';
-import { HTTP_METHODS } from '../../data-access/types/haapi-form.types';
+import {
+  forgetBotProtectionWindow,
+  getBotProtectionParameters,
+  markBotProtectionReceived,
+} from '../bot-protection/bot-protection-token';
 
 interface HaapiStepperProps {
   children: ReactNode;
@@ -475,14 +478,19 @@ async function processHaapiNextStep(params: ProcessHaapiNextStepParams): Promise
     });
   }
 
-  // IS-12295: a step of a bot-protected authenticator needs a fresh token with each POST
+  // IS-12295: a step of a bot-protected authenticator needs a fresh token with each form it submits
+  const botProtection = currentStep?.metadata?.botProtection;
   const botProtectionParameters =
-    !isLink(action) && action.model.method === HTTP_METHODS.POST
-      ? await getBotProtectionParameters(currentStep?.metadata?.botProtection)
+    !isLink(action) && sendsExtraParameters(action.model.method)
+      ? await getBotProtectionParameters(botProtection)
       : undefined;
   const request = createApiRequest(isLink(action) ? action : { action, payload }, botProtectionParameters);
   const nextStepResponse = await sendHaapiFetchRequest(request);
   markBotProtectionReceived(nextStepResponse);
+  if (nextStepResponse.type === HAAPI_PROBLEM_STEPS.BOT_PROTECTION_FAILED) {
+    // the server no longer covers this step with an earlier check: submit it again with a token
+    forgetBotProtectionWindow(botProtection);
+  }
 
   switch (nextStepResponse.type) {
     case HAAPI_STEPS.REDIRECTION:

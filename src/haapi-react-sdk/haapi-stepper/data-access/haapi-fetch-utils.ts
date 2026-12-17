@@ -48,6 +48,14 @@ export function createRequestForUrl(url: string): ApiRequest {
 }
 
 /**
+ * Whether {@link createRequestForForm} sends extra parameters with a form of this method: only POST and PUT forms
+ * have a body to carry them.
+ */
+export function sendsExtraParameters(method: HTTP_METHODS | undefined): boolean {
+  return method === HTTP_METHODS.POST || method === HTTP_METHODS.PUT;
+}
+
+/**
  * Creates a request for the given form action and values.
  *
  * If values are provided, they are used instead of the values in the form's fields - i.e. the caller has full control.
@@ -87,7 +95,7 @@ export function createRequestForForm(
   const url = action.model.href;
   const method = action.model.method;
 
-  if (extraParameters && (method === HTTP_METHODS.POST || method === HTTP_METHODS.PUT)) {
+  if (extraParameters && sendsExtraParameters(method)) {
     parameters.push(...Object.entries(extraParameters));
   }
   const mediaType = action.model.type ?? MEDIA_TYPES.FORM_URLENCODED;

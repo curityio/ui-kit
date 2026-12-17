@@ -26,8 +26,10 @@
  * - by form.submit() (also used by jQuery's .submit()), which fires no event, so HTMLFormElement.prototype.submit
  *   is wrapped.
  *
- * If no token can be obtained (for example, the provider's script is blocked), the form is submitted without one and
- * the server responds with its bot-protection error.
+ * If no token can be obtained (for example, the provider's script is blocked, or the provider does not answer within
+ * TOKEN_TIMEOUT_MS), the form is submitted without one and the server responds with its bot-protection error.
+ *
+ * When Turnstile decides that the user must solve a challenge, its widget is shown over the page.
  */
 (function () {
     "use strict";
@@ -49,34 +51,56 @@
 
     var ONLOAD_CALLBACK = "__curityBotProtectionOnload";
     var UNCHECKED_METHODS = ["GET", "HEAD", "OPTIONS"];
+    // how long to wait for a token before sending the request without one
+    var TOKEN_TIMEOUT_MS = 30000;
+    // how long a user has to solve an interactive challenge
+    var INTERACTIVE_TIMEOUT_MS = 300000;
     var nativeSubmit = HTMLFormElement.prototype.submit;
     var nativeRequestSubmit = HTMLFormElement.prototype.requestSubmit;
     var providerLoaded = null;
+    var providerReady = false;
     var turnstileWidgetId = null;
     var pendingTurnstile = null;
+    var turnstileContainer = null;
     var tokenQueue = Promise.resolve();
+    var protectedPaths = (config.paths || []).map(normalizePath);
     // until then, an earlier check in the session covers the requests of this page
     var tokenOptionalUntil = Date.now() + Math.max(0, Number(config.tokenOptionalFor) || 0) * 1000;
+
+    // compares paths as the browser sends them, percent-encoded
+    function normalizePath(path) {
+        try {
+            return new URL(path, window.location.origin).pathname;
+        } catch (e) {
+            return String(path);
+        }
+    }
 
     function loadProvider() {
         if (providerLoaded) {
             return providerLoaded;
         }
 
-        providerLoaded = new Promise(function (resolve, reject) {
-            window[ONLOAD_CALLBACK] = resolve;
+        var loading = new Promise(function (resolve, reject) {
+            window[ONLOAD_CALLBACK] = function () {
+                providerReady = true;
+                resolve();
+            };
 
             var script = document.createElement("script");
             script.src = config.scriptUrl + (config.scriptUrl.indexOf("?") >= 0 ? "&" : "?") + "onload=" + ONLOAD_CALLBACK;
             script.async = true;
             script.onerror = function () {
-                providerLoaded = null;
+                if (providerLoaded === loading) {
+                    providerLoaded = null;
+                }
                 reject(new Error("the provider's script could not be loaded"));
             };
             document.head.appendChild(script);
         });
 
-        return providerLoaded;
+        providerLoaded = loading;
+        return loading;
     }
 
     function recaptchaToken() {
@@ -97,6 +121,7 @@
     function settleTurnstile(error, token) {
         var pending = pendingTurnstile;
         pendingTurnstile = null;
+        showChallenge(false);
 
         if (pending) {
             if (error) {
@@ -107,7 +132,37 @@
         }
     }
 
-    function turnstileToken() {
+    /**
+     * The widget's container covers the page, but lets clicks through and shows nothing until the user has to solve a
+     * challenge: the page's own feedback (spinners, disabled buttons) is held back until there is a token, so a
+     * challenge out of view would look like a page that does not respond.
+     */
+    function createTurnstileContainer() {
+        var container = document.createElement("div");
+        container.className = "bot-protection-widget";
+        var style = container.style;
+        style.position = "fixed";
+        style.top = "0";
+        style.right = "0";
+        style.bottom = "0";
+        style.left = "0";
+        style.zIndex = "2147483647";
+        style.display = "flex";
+        style.alignItems = "center";
+        style.justifyContent = "center";
+        style.pointerEvents = "none";
+        document.body.appendChild(container);
+        return container;
+    }
+
+    function showChallenge(show) {
+        if (turnstileContainer) {
+            turnstileContainer.style.pointerEvents = show ? "auto" : "none";
+            turnstileContainer.style.background = show ? "rgba(0, 0, 0, 0.4)" : "";
+        }
+    }
+
+    function turnstileToken(deadline) {
         return new Promise(function (resolve, reject) {
             var turnstile = window.turnstile;
 
@@ -116,19 +171,20 @@
                 return;
             }
 
-            pendingTurnstile = {resolve: resolve, reject: reject};
+            pendingTurnstile = {resolve: resolve, reject: reject, deadline: deadline};
 
             if (turnstileWidgetId === null) {
-                var container = document.createElement("div");
-                container.className = "bot-protection-widget";
-                document.body.appendChild(container);
+                turnstileContainer = createTurnstileContainer();
 
                 // invisible unless the provider decides the user must interact (managed mode)
-                turnstileWidgetId = turnstile.render(container, {
+                turnstileWidgetId = turnstile.render(turnstileContainer, {
                     sitekey: config.siteKey,
                     action: config.action,
                     execution: "execute",
                     appearance: "interaction-only",
+                    // the widget is reset before each token, and a timed-out challenge fails the request
+                    "refresh-expired": "never",
+                    "refresh-timeout": "never",
                     callback: function (token) {
                         settleTurnstile(null, token);
                     },
@@ -136,8 +192,20 @@
                         settleTurnstile(new Error("Turnstile error " + code));
                         return true;
                     },
-                    "expired-callback": function () {
-                        turnstile.reset(turnstileWidgetId);
+                    "timeout-callback": function () {
+                        settleTurnstile(new Error("the Turnstile challenge was not solved in time"));
+                    },
+                    "unsupported-callback": function () {
+                        settleTurnstile(new Error("Turnstile does not support this browser"));
+                    },
+                    "before-interactive-callback": function () {
+                        if (pendingTurnstile) {
+                            pendingTurnstile.deadline.extend(INTERACTIVE_TIMEOUT_MS);
+                        }
+                        showChallenge(true);
+                    },
+                    "after-interactive-callback": function () {
+                        showChallenge(false);
                     }
                 });
             } else {
@@ -155,8 +223,14 @@
      */
     function getToken() {
         var token = tokenQueue.then(function () {
-            return loadProvider().then(function () {
-                return config.provider === "turnstile" ? turnstileToken() : recaptchaToken();
+            return withDeadline(function (deadline) {
+                return loadProvider().then(function () {
+                    if (deadline.expired) {
+                        // the queue has moved on: this request must not take the widget from the next one
+                        throw new Error("no token in time");
+                    }
+                    return config.provider === "turnstile" ? turnstileToken(deadline) : recaptchaToken();
+                });
             });
         });
 
@@ -166,6 +240,44 @@
     }
 
     function noop() {
+    }
+
+    /**
+     * Rejects when the token takes longer than TOKEN_TIMEOUT_MS (extended while the user solves a challenge), so that
+     * a provider that never answers cannot hold up this request, nor every request queued after it.
+     */
+    function withDeadline(getTokenBefore) {
+        return new Promise(function (resolve, reject) {
+            var timer = null;
+            var deadline = {
+                expired: false,
+                extend: function (ms) {
+                    clearTimeout(timer);
+                    timer = setTimeout(expire, ms);
+                }
+            };
+
+            function expire() {
+                deadline.expired = true;
+                if (!providerReady) {
+                    // try loading it again next time
+                    providerLoaded = null;
+                }
+                // also releases the widget for the next token
+                settleTurnstile(new Error("no answer from the provider in time"));
+                reject(new Error("no token in time"));
+            }
+
+            deadline.extend(TOKEN_TIMEOUT_MS);
+
+            getTokenBefore(deadline).then(function (token) {
+                clearTimeout(timer);
+                resolve(token);
+            }, function (error) {
+                clearTimeout(timer);
+                reject(error);
+            });
+        });
     }
 
     /**
@@ -196,8 +308,10 @@
             return false;
         }
 
-        return config.paths.some(function (path) {
-            return url.pathname === path || url.pathname.indexOf(path + "/") === 0;
+        var pathname = normalizePath(url.pathname);
+
+        return protectedPaths.some(function (path) {
+            return pathname === path || pathname.indexOf(path + "/") === 0;
         });
     }
 
@@ -275,6 +389,8 @@
                     form.__botProtectionHasToken = false;
                 }
             } else {
+                // no requestSubmit (Safari before 16): fire the submit event, so that the page's own handlers run
+                // (fragments/otp-input.vm fills in a field in one), then submit unless one of them cancels it
                 if (submitter && submitter.name) {
                     var submitterField = document.createElement("input");
                     submitterField.type = "hidden";
@@ -282,7 +398,19 @@
                     submitterField.value = submitter.value;
                     form.appendChild(submitterField);
                 }
-                nativeSubmit.call(form);
+                var submitEvent = new Event("submit", {bubbles: true, cancelable: true});
+                var proceed;
+                form.__botProtectionPassThrough = true;
+                form.__botProtectionHasToken = true;
+                try {
+                    proceed = form.dispatchEvent(submitEvent);
+                } finally {
+                    form.__botProtectionPassThrough = false;
+                    form.__botProtectionHasToken = false;
+                }
+                if (proceed) {
+                    nativeSubmit.call(form);
+                }
             }
         });
     }, true);
@@ -310,7 +438,8 @@
             this.__botProtectionRequest = {
                 method: method,
                 url: String(url),
-                async: arguments.length < 3 || async !== false
+                // an explicit undefined (or any other falsy value) makes the request synchronous
+                async: arguments.length < 3 || !!async
             };
             return nativeOpen.apply(this, arguments);
         };
