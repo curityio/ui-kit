@@ -173,7 +173,6 @@
 #set ($_allowedAuthenticators = {})
 #set ($_googleAuth = {"description" : "Google" , "authenticatorId" : "google1", "type": "google", "url" : "https://example.com"})
 #set ($_bankIdAuth = {"description" : "BankId" , "authenticatorId" : "bankid1", "type": "bankid", "url" : "https://example.com"})
-#set ($_twitterAuth = {"description" : "Twitter" , "authenticatorId" : "twitter", "type": "twitter", "url" : "https://example.com"})
 #set ($_htmlAuth =   {"description" : "Username/Password" , "authenticatorId" : "html1", "type": "html-form", "url" : "https://example.com"})
 #set ($_smsAuth = {"description" : "Sms" , "authenticatorId" : "sms1", "type": "sms", "url" : "https://example.com"})
 #set ($_emailAuth = {"description" : "Email" , "authenticatorId" : "email1", "type": "email", "url" : "https://example.com"})
@@ -208,7 +207,6 @@
 
 #set ($ignore = $_allowedAuthenticators.put("google", $_googleAuth))
 #set ($ignore = $_allowedAuthenticators.put("bid", $_bankIdAuth))
-#set ($ignore = $_allowedAuthenticators.put("twitter", $_twitterAuth))
 #set ($ignore = $_allowedAuthenticators.put("username", $_appleAuth))
 #set ($ignore = $_allowedAuthenticators.put("netidaccess-os", $_netidaccessosAuth))
 #set ($ignore = $_allowedAuthenticators.put("duo", $_duoAuth))
