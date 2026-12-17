@@ -42,8 +42,8 @@
 
     #foreach($_authenticatorMapItem in $_allowedAuthenticators.values())
 
-        <div class="form-field #if($icons_only_authenticator_chooser)form-field-social-icon#end mb1">
-            <a href="$_authenticatorMapItem.url" id="$_authenticatorMapItem.authenticatorId"  class="button button-primary button-fullwidth button-social #if($icons_only_authenticator_chooser)button-social-icon#end button-$_authenticatorMapItem.type">
+        <div class="form-field #if($icons_only_authenticator_chooser)form-field-authenticator-icon#end mb1">
+            <a href="$_authenticatorMapItem.url" id="$_authenticatorMapItem.authenticatorId"  class="button button-primary button-fullwidth button-authenticator #if($icons_only_authenticator_chooser)button-authenticator-icon#end button-$_authenticatorMapItem.type">
                 <i class="icon #iconClassName($_authenticatorMapItem.type)"></i>
                 #if(!$icons_only_authenticator_chooser)
                     #if($_authenticatorMapItem.description)
