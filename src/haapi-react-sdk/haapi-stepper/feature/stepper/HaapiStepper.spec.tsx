@@ -39,6 +39,7 @@ import {
   redirectionStep,
 } from '../../util/tests/api-responses';
 import { act } from 'react';
+import type { MockInstance } from 'vitest';
 import { useHaapiStepper } from './HaapiStepperHook';
 import type {
   HaapiStepperCompletedStep,
@@ -58,6 +59,7 @@ import {
 } from '../../util/tests/mocks';
 import type { HaapiClientOperationAction } from '../../data-access/types/haapi-action.types';
 import { formatErrorStepData } from './data-formatters/problem-step';
+import { resetBotProtectionState } from '../bot-protection/bot-protection-token';
 
 describe('HaapiStepper', () => {
   const initialStepType = HAAPI_STEPS.AUTHENTICATION;
@@ -1169,6 +1171,174 @@ describe('HaapiStepper', () => {
           expect(mockThrowErrorToAppErrorBoundary).toHaveBeenCalledWith(testError.message);
         });
       });
+    });
+  });
+
+  describe('Bot protection', () => {
+    const botProtection = {
+      provider: 'recaptcha-enterprise',
+      siteKey: 'site-key',
+      action: 'login',
+      tokenField: '_bot_protection_token',
+      tokenOptionalFor: 60,
+    };
+
+    let appendChild: MockInstance<typeof document.head.appendChild>;
+
+    beforeEach(() => {
+      resetBotProtectionState();
+      mockHaapiFetch.mockReset();
+      // load the provider's script "instantly"
+      appendChild = vi.spyOn(document.head, 'appendChild').mockImplementation(node => {
+        const callback = new URL((node as HTMLScriptElement).src).searchParams.get('onload')!;
+        queueMicrotask(() => (window as unknown as Record<string, () => void>)[callback]());
+        return node;
+      });
+      vi.stubGlobal('grecaptcha', {
+        enterprise: {
+          ready: (cb: () => void) => {
+            cb();
+          },
+          execute: () => Promise.resolve('fresh-token'),
+        },
+      });
+    });
+
+    function respondWith(body: unknown, contentType = MEDIA_TYPES.AUTH) {
+      mockHaapiFetch.mockImplementationOnce(() =>
+        Promise.resolve({
+          headers: { get: (name: string) => (name === 'Content-Type' ? contentType : null) },
+          json: () => Promise.resolve(body),
+        })
+      );
+    }
+
+    function tokenSentWith(call: number) {
+      const init = mockHaapiFetch.mock.calls[call][1] as RequestInit;
+      return (init.body as URLSearchParams).get('_bot_protection_token');
+    }
+
+    it('should send a token again after the server rejected a submission that went without one', async () => {
+      const step = authenticationStep('/auth/login');
+      respondWith({ ...step, metadata: { ...step.metadata, botProtection } });
+      render(
+        <HaapiStepper>
+          <TestComponent />
+        </HaapiStepper>
+      );
+      await screen.findByTestId('step-type');
+
+      // an earlier check covers the step, but the server lost it
+      respondWith(
+        { type: HAAPI_PROBLEM_STEPS.BOT_PROTECTION_FAILED, title: 'Bot protection failed', messages: [] },
+        MEDIA_TYPES.PROBLEM
+      );
+      await clickNextStepButton();
+      await screen.findByTestId('error-input');
+      expect(tokenSentWith(1)).toBeNull();
+
+      respondWith(authenticationStep('/auth/next'));
+      await clickNextStepButton();
+      await waitFor(() => expect(mockHaapiFetch).toHaveBeenCalledTimes(3));
+      expect(tokenSentWith(2)).toBe('fresh-token');
+    });
+
+    it('should send a token with the first POST of a protected step', async () => {
+      const step = authenticationStep('/auth/login');
+      respondWith({
+        ...step,
+        metadata: { ...step.metadata, botProtection: { ...botProtection, tokenOptionalFor: 0 } },
+      });
+      render(
+        <HaapiStepper>
+          <TestComponent />
+        </HaapiStepper>
+      );
+      await screen.findByTestId('step-type');
+
+      respondWith(authenticationStep('/auth/next'));
+      await clickNextStepButton();
+      await waitFor(() => expect(mockHaapiFetch).toHaveBeenCalledTimes(2));
+
+      expect(tokenSentWith(1)).toBe('fresh-token');
+      expect(appendChild).toHaveBeenCalledTimes(1);
+    });
+
+    it('should send no token, and load no provider script, for links and GET forms', async () => {
+      const step = authenticationStep('/auth/login');
+      const getForm = { ...step.actions[0], model: { ...step.actions[0].model, method: HTTP_METHODS.GET } };
+      const protectedStep = () => ({
+        ...step,
+        actions: [getForm],
+        links: [{ href: '/auth/other', rel: 'other', title: 'Other' }],
+        metadata: { ...step.metadata, botProtection: { ...botProtection, tokenOptionalFor: 0 } },
+      });
+      respondWith(protectedStep());
+      render(
+        <HaapiStepper>
+          <TestComponent />
+        </HaapiStepper>
+      );
+      await screen.findByTestId('step-type');
+
+      respondWith(protectedStep());
+      act(() => screen.getByTestId('link-button').click());
+      await waitFor(() => expect(mockHaapiFetch).toHaveBeenCalledTimes(2));
+
+      respondWith(authenticationStep('/auth/next'));
+      await clickNextStepButton();
+      await waitFor(() => expect(mockHaapiFetch).toHaveBeenCalledTimes(3));
+
+      for (const [url, init] of mockHaapiFetch.mock.calls.slice(1) as [string, RequestInit][]) {
+        expect(url).not.toContain('_bot_protection_token');
+        expect(init.body ?? null).toBeNull();
+      }
+      expect(appendChild).not.toHaveBeenCalled();
+    });
+
+    it('should send a token after any problem response, as the server ends the window on a refused attempt', async () => {
+      const step = authenticationStep('/auth/login');
+      respondWith({ ...step, metadata: { ...step.metadata, botProtection } });
+      render(
+        <HaapiStepper>
+          <TestComponent />
+        </HaapiStepper>
+      );
+      await screen.findByTestId('step-type');
+
+      respondWith(
+        { type: HAAPI_PROBLEM_STEPS.INCORRECT_CREDENTIALS, title: 'Incorrect credentials', messages: [] },
+        MEDIA_TYPES.PROBLEM
+      );
+      await clickNextStepButton();
+      await screen.findByTestId('error-input');
+      expect(tokenSentWith(1)).toBeNull();
+
+      respondWith(authenticationStep('/auth/next'));
+      await clickNextStepButton();
+      await waitFor(() => expect(mockHaapiFetch).toHaveBeenCalledTimes(3));
+      expect(tokenSentWith(2)).toBe('fresh-token');
+    });
+
+    it('should report a provider it does not support as an app error', async () => {
+      const step = authenticationStep('/auth/login');
+      respondWith({ ...step, metadata: { ...step.metadata, botProtection: { ...botProtection, provider: 'other' } } });
+      render(
+        <HaapiStepper>
+          <TestComponent />
+        </HaapiStepper>
+      );
+      await screen.findByTestId('step-type');
+
+      mockThrowErrorToAppErrorBoundary.mockClear();
+      await clickNextStepButton();
+
+      await waitFor(() =>
+        expect(mockThrowErrorToAppErrorBoundary).toHaveBeenCalledWith(
+          expect.stringContaining('Unsupported bot-protection provider: other')
+        )
+      );
+      expect(mockHaapiFetch).toHaveBeenCalledTimes(1);
     });
   });
 

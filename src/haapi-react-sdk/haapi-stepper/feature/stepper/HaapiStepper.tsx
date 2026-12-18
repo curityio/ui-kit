@@ -10,7 +10,7 @@
  */
 
 import { ReactNode, RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { type ApiRequest, createApiRequest } from '../../data-access/haapi-fetch-utils';
+import { type ApiRequest, createApiRequest, sendsExtraParameters } from '../../data-access/haapi-fetch-utils';
 import { useHaapiFetch } from '../../data-access/useHaapiFetch';
 import {
   HAAPI_PROBLEM_STEPS,
@@ -42,6 +42,11 @@ import { useThrowErrorToAppErrorBoundary } from '../../util/useThrowErrorToAppEr
 import { useRefCallback } from '../../util/useRefCallBack';
 import { handleAuthenticationOrRegistrationStep } from './step-handlers/authentication-or-registration-step';
 import { isLink } from '../../util/link-predicates';
+import {
+  forgetBotProtectionWindow,
+  getBotProtectionParameters,
+  markBotProtectionReceived,
+} from '../bot-protection/bot-protection-token';
 
 interface HaapiStepperProps {
   children: ReactNode;
@@ -473,8 +478,21 @@ async function processHaapiNextStep(params: ProcessHaapiNextStepParams): Promise
     });
   }
 
-  const request = createApiRequest(isLink(action) ? action : { action, payload });
+  // a step of a bot-protected authenticator needs a fresh token with each form it submits; it goes in the body, so
+  // forms of other methods (PATCH, DELETE) get none: no HAAPI form uses them today
+  const botProtection = currentStep?.metadata?.botProtection;
+  const botProtectionParameters =
+    !isLink(action) && sendsExtraParameters(action.model.method)
+      ? await getBotProtectionParameters(botProtection)
+      : undefined;
+  const request = createApiRequest(isLink(action) ? action : { action, payload }, botProtectionParameters);
   const nextStepResponse = await sendHaapiFetchRequest(request);
+  markBotProtectionReceived(nextStepResponse);
+  if (isProblemStepType(nextStepResponse.type)) {
+    // the server ends the verified window when it refuses an attempt (a wrong password, say), and a
+    // `bot-protection-failed` problem means no earlier check covers the step: the next submission needs a token
+    forgetBotProtectionWindow(botProtection);
+  }
 
   switch (nextStepResponse.type) {
     case HAAPI_STEPS.REDIRECTION:
@@ -528,8 +546,13 @@ async function processHaapiNextStep(params: ProcessHaapiNextStepParams): Promise
     case HAAPI_PROBLEM_STEPS.GENERIC_USER_ERROR:
     case HAAPI_PROBLEM_STEPS.UNEXPECTED:
     case HAAPI_PROBLEM_STEPS.SESSION_TOKEN_MISMATCH:
+    case HAAPI_PROBLEM_STEPS.BOT_PROTECTION_FAILED:
       return nextStepError(formatErrorStepData(nextStepResponse));
   }
+}
+
+function isProblemStepType(type: string): boolean {
+  return (Object.values(HAAPI_PROBLEM_STEPS) as string[]).includes(type);
 }
 
 function cancelPendingOperation(pendingOperation: RefObject<AbortController | NodeJS.Timeout | null>) {

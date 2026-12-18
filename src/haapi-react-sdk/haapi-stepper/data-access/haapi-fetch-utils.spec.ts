@@ -13,7 +13,7 @@ import { describe, test, expect } from 'vitest';
 import { HAAPI_FORM_FIELDS, HTTP_METHODS } from './types/haapi-form.types';
 import { MEDIA_TYPES } from './types/media.types';
 import { HaapiFormAction, HAAPI_ACTION_TYPES, HAAPI_FORM_ACTION_KINDS } from './types/haapi-action.types';
-import { createApiRequest, createRequestForUrl, createRequestForForm } from './haapi-fetch-utils';
+import { createApiRequest, createRequestForUrl, createRequestForForm, sendsExtraParameters } from './haapi-fetch-utils';
 import type { HaapiLink } from './types/haapi-step.types';
 
 describe(createApiRequest.name, () => {
@@ -29,6 +29,12 @@ describe(createApiRequest.name, () => {
 
     expect(createApiRequest({ action, payload })).toEqual(createRequestForForm({ action, payload }));
   });
+});
+
+test(sendsExtraParameters.name, () => {
+  const withBody = Object.values(HTTP_METHODS).filter(sendsExtraParameters);
+
+  expect(withBody).toEqual([HTTP_METHODS.POST, HTTP_METHODS.PUT]);
 });
 
 test(createRequestForUrl.name, () => {
@@ -141,6 +147,53 @@ describe(createRequestForForm.name, () => {
 
       expect(() => createRequestForForm({ action, payload })).toThrow();
     });
+  });
+});
+
+describe('extra parameters (bot-protection token)', () => {
+  const token = { _bot_protection_token: 'tok' };
+
+  test('are added to a form-urlencoded POST body, even though no field declares them', () => {
+    const action = formAction(HTTP_METHODS.POST, '/authn/authentication/html1', { username: 'alice' });
+
+    const { init } = createApiRequest({ action }, token);
+
+    expect((init.body as URLSearchParams).toString()).toBe('username=alice&_bot_protection_token=tok');
+  });
+
+  test('are added to a POST body when the form has no fields', () => {
+    const action = formAction(HTTP_METHODS.POST, '/authn/authentication/html1');
+
+    const { init } = createApiRequest({ action }, token);
+
+    expect((init.body as URLSearchParams).toString()).toBe('_bot_protection_token=tok');
+    expect(init.headers).toEqual({ 'Content-Type': MEDIA_TYPES.FORM_URLENCODED });
+  });
+
+  test('are added to a JSON POST body', () => {
+    const action = formAction(
+      HTTP_METHODS.POST,
+      '/authn/authentication/html1',
+      { username: 'alice' },
+      MEDIA_TYPES.JSON
+    );
+
+    const { init } = createApiRequest({ action }, token);
+
+    expect(JSON.parse(init.body as string)).toEqual({ username: 'alice', _bot_protection_token: 'tok' });
+  });
+
+  test('are not added to GET requests or links', () => {
+    const action = formAction(HTTP_METHODS.GET, '/authn/authentication/html1', { a: '1' });
+
+    expect(createApiRequest({ action }, token).url).toBe('/authn/authentication/html1?a=1');
+    expect(createApiRequest({ href: '/x', rel: 'self' }, token)).toEqual(createRequestForUrl('/x'));
+  });
+
+  test('without extra parameters the request is unchanged', () => {
+    const action = formAction(HTTP_METHODS.POST, '/authn/authentication/html1', { username: 'alice' });
+
+    expect(createApiRequest({ action }, undefined)).toEqual(createRequestForForm({ action }));
   });
 });
 
