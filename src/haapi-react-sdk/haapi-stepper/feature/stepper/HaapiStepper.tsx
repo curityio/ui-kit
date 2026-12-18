@@ -488,8 +488,9 @@ async function processHaapiNextStep(params: ProcessHaapiNextStepParams): Promise
   const request = createApiRequest(isLink(action) ? action : { action, payload }, botProtectionParameters);
   const nextStepResponse = await sendHaapiFetchRequest(request);
   markBotProtectionReceived(nextStepResponse);
-  if (nextStepResponse.type === HAAPI_PROBLEM_STEPS.BOT_PROTECTION_FAILED) {
-    // the server no longer covers this step with an earlier check: submit it again with a token
+  if (isProblemStepType(nextStepResponse.type)) {
+    // the server ends the verified window when it refuses an attempt (a wrong password, say), and a
+    // `bot-protection-failed` problem means no earlier check covers the step: the next submission needs a token
     forgetBotProtectionWindow(botProtection);
   }
 
@@ -548,6 +549,10 @@ async function processHaapiNextStep(params: ProcessHaapiNextStepParams): Promise
     case HAAPI_PROBLEM_STEPS.BOT_PROTECTION_FAILED:
       return nextStepError(formatErrorStepData(nextStepResponse));
   }
+}
+
+function isProblemStepType(type: string): boolean {
+  return (Object.values(HAAPI_PROBLEM_STEPS) as string[]).includes(type);
 }
 
 function cancelPendingOperation(pendingOperation: RefObject<AbortController | NodeJS.Timeout | null>) {

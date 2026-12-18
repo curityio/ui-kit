@@ -374,11 +374,17 @@ export interface HaapiMetadata {
 }
 
 /**
+ * The bot-protection providers this SDK supports. The server may add more: a step that names another one makes the
+ * stepper report an app error.
+ */
+export type HaapiBotProtectionProvider = 'recaptcha-enterprise' | 'turnstile';
+
+/**
  * How to get a bot-protection token for a step.
  */
 export interface HaapiBotProtection {
-  /** The provider: `recaptcha-enterprise` or `turnstile`. More may be added. */
-  provider: string;
+  /** The provider: `recaptcha-enterprise` or `turnstile`. */
+  provider: HaapiBotProtectionProvider;
   /** The provider's site key. */
   siteKey: string;
   /** The action name to create the token for. */

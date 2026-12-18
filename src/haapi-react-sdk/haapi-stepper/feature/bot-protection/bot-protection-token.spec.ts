@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   forgetBotProtectionWindow,
   getBotProtectionParameters,
+  UnsupportedBotProtectionProviderError,
   getBotProtectionToken,
   markBotProtectionReceived,
   INTERACTIVE_TIMEOUT_MS,
@@ -61,7 +62,9 @@ describe('bot-protection tokens', () => {
     expect(scriptUrl(recaptcha)).toMatch(
       /^https:\/\/www\.google\.com\/recaptcha\/enterprise\.js\?render=site%20key%2F2&onload=/
     );
-    expect(() => scriptUrl({ ...turnstile, provider: 'hcaptcha' })).toThrow('Unsupported bot-protection provider');
+    expect(() => scriptUrl({ ...turnstile, provider: 'hcaptcha' } as unknown as HaapiBotProtection)).toThrow(
+      UnsupportedBotProtectionProviderError
+    );
   });
 
   test('reCAPTCHA Enterprise: executes with the site key and action', async () => {
@@ -397,6 +400,17 @@ describe('bot-protection tokens', () => {
       await expect(
         getBotProtectionParameters(turnstile, () => Promise.reject(new Error('blocked')))
       ).resolves.toBeUndefined();
+    });
+
+    test('a provider it does not support fails, even while no token is needed, instead of submitting without one', async () => {
+      const getToken = vi.fn(() => Promise.resolve('tok'));
+      const unsupported = { ...turnstile, provider: 'hcaptcha', tokenOptionalFor: 60 } as unknown as HaapiBotProtection;
+      markBotProtectionReceived({ metadata: { botProtection: unsupported } });
+
+      await expect(getBotProtectionParameters(unsupported, getToken)).rejects.toThrow(
+        UnsupportedBotProtectionProviderError
+      );
+      expect(getToken).not.toHaveBeenCalled();
     });
   });
 });

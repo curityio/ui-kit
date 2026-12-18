@@ -9,7 +9,7 @@
  * For further information, please contact Curity AB.
  */
 
-import type { HaapiBotProtection } from '../../data-access/types/haapi-step.types';
+import type { HaapiBotProtection, HaapiBotProtectionProvider } from '../../data-access/types/haapi-step.types';
 
 /**
  * Gets bot-protection tokens from Google reCAPTCHA Enterprise or Cloudflare Turnstile, as asked for by a step's
@@ -21,8 +21,26 @@ import type { HaapiBotProtection } from '../../data-access/types/haapi-step.type
  * Turnstile challenge, which is shown over the page) fails, so that a provider that does not answer holds up nothing.
  */
 
-export const RECAPTCHA_ENTERPRISE = 'recaptcha-enterprise';
-export const TURNSTILE = 'turnstile';
+export const RECAPTCHA_ENTERPRISE: HaapiBotProtectionProvider = 'recaptcha-enterprise';
+export const TURNSTILE: HaapiBotProtectionProvider = 'turnstile';
+
+/**
+ * A step names a bot-protection provider that this SDK does not support. Unlike a provider that does not answer, this
+ * fails every submission the same way, so it is reported as an error instead of submitting without a token.
+ */
+export class UnsupportedBotProtectionProviderError extends Error {
+  constructor(provider: unknown) {
+    super(`Unsupported bot-protection provider: ${String(provider)}. A newer HAAPI React SDK may support it.`);
+    this.name = 'UnsupportedBotProtectionProviderError';
+  }
+}
+
+function assertSupportedProvider(botProtection: HaapiBotProtection) {
+  const provider: unknown = botProtection.provider;
+  if (provider !== RECAPTCHA_ENTERPRISE && provider !== TURNSTILE) {
+    throw new UnsupportedBotProtectionProviderError(provider);
+  }
+}
 
 interface RecaptchaEnterprise {
   ready(callback: () => void): void;
@@ -129,7 +147,7 @@ export function scriptUrl(botProtection: HaapiBotProtection): string {
     case TURNSTILE:
       return `https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=${ONLOAD_CALLBACK}`;
     default:
-      throw new Error(`Unsupported bot-protection provider: ${botProtection.provider}`);
+      throw new UnsupportedBotProtectionProviderError(botProtection.provider);
   }
 }
 
@@ -365,14 +383,22 @@ function withDeadline(
 
 /**
  * Returns the extra form parameters that carry a bot-protection token, or `undefined` when the step has no bot
- * protection. When no token can be obtained, the request is sent without one: the server then responds with the
- * `bot-protection-failed` problem, which the user can recover from by submitting again.
+ * protection. When no token can be obtained (the provider's script is blocked, the provider does not answer in time,
+ * the user does not solve a challenge), the request is sent without one: the server then responds with the
+ * `bot-protection-failed` problem, which the user can recover from by submitting again. A provider this SDK does not
+ * support would fail every time, so it throws `UnsupportedBotProtectionProviderError` instead.
  */
 export async function getBotProtectionParameters(
   botProtection: HaapiBotProtection | undefined,
   getToken: (botProtection: HaapiBotProtection) => Promise<string> = getBotProtectionToken
 ): Promise<Record<string, string> | undefined> {
-  if (!botProtection || isTokenOptional(botProtection)) {
+  if (!botProtection) {
+    return undefined;
+  }
+
+  assertSupportedProvider(botProtection);
+
+  if (isTokenOptional(botProtection)) {
     return undefined;
   }
 
