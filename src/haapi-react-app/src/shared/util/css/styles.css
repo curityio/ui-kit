@@ -140,7 +140,7 @@ svg {
 }
 
 .haapi-stepper-authenticator-button {
-  @extend .button, .button-medium, .button-primary, .button-social, .w100, .relative;
+  @extend .button, .button-medium, .button-primary, .button-authenticator, .w100, .relative;
 }
 
 .haapi-stepper-messages {

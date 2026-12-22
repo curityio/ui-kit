@@ -36,8 +36,8 @@
     <form method="POST" name="${_factor.acr}" class="no-bottom-padding no-top-padding">
         #parse("fragments/csrf-token")
         <input type="hidden" name="acr" value="${_factor.acr}"/>
-        <div class="form-field #if($icons_only_authenticator_chooser)form-field-social-icon#end mb1">
-            <button type="submit" value="${_factor.description}" class="button button-primary button-fullwidth button-social #if($icons_only_authenticator_chooser)button-social-icon#end #if($single_color_authenticator_chooser)button-social-single-color#end button-$_factor.type">
+        <div class="form-field #if($icons_only_authenticator_chooser)form-field-authenticator-icon#end mb1">
+            <button type="submit" value="${_factor.description}" class="button button-primary button-fullwidth button-authenticator #if($icons_only_authenticator_chooser)button-authenticator-icon#end #if($single_color_authenticator_chooser)button-authenticator-single-color#end button-$_factor.type">
                 <i class="icon #iconClassName($_factor.type)"></i>
                 #if(!$icons_only_authenticator_chooser)
                     #if($_factor.description)
@@ -75,8 +75,8 @@
                 #parse("fragments/csrf-token")
                 <input type="hidden" name="acr" value="${_factor.acr}"/>
                 <input type="hidden" name="manage" value="true" />
-                <div class="form-field #if($icons_only_authenticator_chooser)form-field-social-icon#end mb1">
-                    <button type="submit" value="${_factor.description}" class="button button-primary button-fullwidth button-social #if($icons_only_authenticator_chooser)button-social-icon#end #if($single_color_authenticator_chooser)button-social-single-color#end button-$_factor.type">
+                <div class="form-field #if($icons_only_authenticator_chooser)form-field-authenticator-icon#end mb1">
+                    <button type="submit" value="${_factor.description}" class="button button-primary button-fullwidth button-authenticator #if($icons_only_authenticator_chooser)button-authenticator-icon#end #if($single_color_authenticator_chooser)button-authenticator-single-color#end button-$_factor.type">
                         <i class="icon #iconClassName($_factor.type)"></i>
                         #if(!$icons_only_authenticator_chooser)
                             #if($_factor.description)

@@ -40,8 +40,8 @@
 
     #foreach($_consentorMapItem in $_allowedConsentors.values())
 
-        <div class="form-field #if($icons_only_consentor_chooser)form-field-social-icon#end mb1">
-            <a href="$_consentorMapItem.url" id="$_consentorMapItem.consentorId" class="button button-primary button-fullwidth button-social #if($icons_only_consentor_chooser)button-social-icon#end button-$_consentorMapItem.type">
+        <div class="form-field #if($icons_only_consentor_chooser)form-field-authenticator-icon#end mb1">
+            <a href="$_consentorMapItem.url" id="$_consentorMapItem.consentorId" class="button button-primary button-fullwidth button-authenticator #if($icons_only_consentor_chooser)button-authenticator-icon#end button-$_consentorMapItem.type">
                 <i class="icon #iconClassName($_consentorMapItem.type)"></i>
                 #if(!$icons_only_consentor_chooser)
                     #if($_consentorMapItem.description != "")
