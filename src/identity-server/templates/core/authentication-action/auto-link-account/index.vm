@@ -17,6 +17,7 @@
 #define ($_body)
 
 <form method="post" action="$_actionUrl">
+    #parse("fragments/csrf-token")
 
     <div class="area center">
         <h1>#message("authentication-action.auto-link-account.view.info")</h1>

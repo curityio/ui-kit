@@ -39,6 +39,7 @@
 ## authentication is complete. This will cause the SSO session to be created
 ## and the redirect to be completed.
 <form action="$_action" method="post" class="poller-onsuccess">
+    #parse("fragments/csrf-token")
 
     ## The moveOn is a flag that when set indicates that the page is ready to move on
     ## the poller script will post to the server _without_ this flag, and when the script

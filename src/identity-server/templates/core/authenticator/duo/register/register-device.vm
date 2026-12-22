@@ -33,6 +33,7 @@
 #set ($page_symbol = $page_symbol_authenticate_pair_device)
 #define($_body)
 <form method="post" class="login-form">
+    #parse("fragments/csrf-token")
     <div class="center">
         <h1>#message("authenticator.duo.register.view.activate.device")</h1>
     </div>

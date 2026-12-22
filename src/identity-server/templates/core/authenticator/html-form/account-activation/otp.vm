@@ -20,6 +20,7 @@
         </p>
     </div>
     <form id="activate" name="activate" method="post" class="no-bottom-padding">
+        #parse("fragments/csrf-token")
         <div class="form-field">
             <h3>#message("${_templatePrefix}.otp.view.enter-otp")</h3>
             #set($otpFieldName = "otp")
@@ -31,6 +32,7 @@
         </button>
     </form>
     <form id="resend" name="resend" method="post" class="no-top-padding">
+        #parse("fragments/csrf-token")
         <input type="hidden" name="resend" />
         <button type="submit" id="resend" class="button button-fullwidth
                 button-secondary button-info">

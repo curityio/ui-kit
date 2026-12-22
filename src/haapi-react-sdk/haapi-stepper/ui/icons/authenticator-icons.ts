@@ -85,7 +85,6 @@ export const AUTHENTICATOR_ICONS: Record<string, AuthenticatorIcon> = {
   sms: IconAuthenticatorSms,
   stackexchange: IconAuthenticatorStackexchange,
   totp: IconAuthenticatorTotp,
-  twitter: IconAuthenticatorX,
   username: IconAuthenticatorUser,
   webauthn: IconAuthenticatorWebauthn,
   windows: IconAuthenticatorWindows,

@@ -212,9 +212,6 @@ a.button-social-icon .icon,
   &.button-instagram {
     --authenticator-color: var(--authenticator-instagram-color);
   }
-  &.button-twitter {
-    --authenticator-color: var(--authenticator-x-color);
-  }
   &.button-linkedin {
     --authenticator-color: var(--authenticator-linkedin-color);
   }
